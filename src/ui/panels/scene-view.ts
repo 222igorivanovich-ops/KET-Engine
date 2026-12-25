@@ -83,9 +83,21 @@ export function renderSceneView(options: SceneViewOptions): {
   info.className = 'viewport-info';
   const zoomLabel = document.createElement('span');
   zoomLabel.textContent = '100%';
+  const resetViewBtn = document.createElement('button');
+  resetViewBtn.type = 'button';
+  resetViewBtn.className = 'btn-icon';
+  resetViewBtn.style.cssText = 'width:20px;height:20px;font-size:12px;';
+  resetViewBtn.title = 'Сбросить вид (центр и 100%)';
+  resetViewBtn.textContent = '⌂';
+  resetViewBtn.addEventListener('click', () => {
+    panX = 0;
+    panY = 0;
+    zoom = 1;
+    drawGridAndSelection();
+  });
   const fpsLabel = document.createElement('span');
   fpsLabel.textContent = 'PixiJS';
-  info.append(zoomLabel, fpsLabel);
+  info.append(resetViewBtn, zoomLabel, fpsLabel);
 
   tabBarWrap.append(tabBar, info);
 

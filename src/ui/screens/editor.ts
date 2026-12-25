@@ -2,7 +2,7 @@ import { downloadProjectBackup } from '../../core/backup';
 import { exportAndroidProjectGuide } from '../../core/export-android';
 import { exportProjectToHtml } from '../../core/export-html';
 import { t } from '../../core/i18n';
-import { syncProjectToDisk } from '../../core/native-bridge';
+import { isNativeDiskAvailable, syncProjectToDisk } from '../../core/native-bridge';
 import { createNode } from '../../core/node-catalog';
 import { GameRuntime } from '../../core/runtime';
 import { loadSettings, onSettingsChange } from '../../core/settings';
@@ -677,7 +677,8 @@ export function renderEditor(
   const statusbar = document.createElement('footer');
   statusbar.className = 'statusbar';
   const modeLabel = project.mode === 'visual' ? t(mobileLang, 'modeVisual') : t(mobileLang, 'modeCode');
-  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.0.0</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
+  const diskStatus = isNativeDiskAvailable() ? 'Linux · Диск + IndexedDB' : 'Web · Сохранение на диск недоступно (IndexedDB)';
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.0.1</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>${diskStatus} · PixiJS · MIT</span></div>`;
 
   shell.append(topbar.element, main, mobileSwitcher, statusbar);
   container.innerHTML = '';

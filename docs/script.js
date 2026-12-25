@@ -18,7 +18,7 @@
       step3Title:"Test and export",step3Text:"Run your game, refine it and export for the web.",
       downloadKicker:"GET STARTED",downloadTitle:"Choose your platform.",downloadIntro:"KET Engine is free to use. Pick a platform to see its availability.",
       availableNow:"AVAILABLE NOW",planned:"IN DEVELOPMENT",linuxText:"Native desktop editor for 64-bit Linux.",downloadLinux:"Download for Linux",
-      linuxFoot:"Linux x86_64 · Free · MIT",windowsText:"A Windows version is planned.",androidText:"Android editor support is planned.",comingSoon:"Coming soon",
+      linuxFoot:"Linux x86_64 · Free · MIT",webText:"Try KET Engine right in your browser — no install needed.",launchWeb:"Launch Web Editor",webFoot:"HTML5 · WebGL · Free · MIT",windowsText:"A Windows version is planned.",androidText:"Android editor support is planned.",comingSoon:"Coming soon",
       downloadNote:"Already using KET Engine? Visit GitHub for source code, release notes and project updates.",footerLine:"A small engine for big ideas.",releases:"Releases",madeWith:"Made for curious creators.",
       downloadWait:"Looking up the Linux download…",downloadError:"Could not find the Linux download automatically. Opening the release page instead."
     },
@@ -40,7 +40,7 @@
       step3Title:"Проверь и экспортируй",step3Text:"Запусти игру, доработай её и экспортируй для веба.",
       downloadKicker:"НАЧАТЬ РАБОТУ",downloadTitle:"Выбери платформу.",downloadIntro:"KET Engine бесплатен. Выбери платформу, чтобы узнать о доступности.",
       availableNow:"УЖЕ ДОСТУПНО",planned:"В РАЗРАБОТКЕ",linuxText:"Нативный редактор для 64-битного Linux.",downloadLinux:"Скачать для Linux",
-      linuxFoot:"Linux x86_64 · Бесплатно · MIT",windowsText:"Версия для Windows планируется.",androidText:"Поддержка редактора на Android планируется.",comingSoon:"Скоро",
+      linuxFoot:"Linux x86_64 · Бесплатно · MIT",webText:"Попробуй KET Engine прямо в браузере — без установки.",launchWeb:"Открыть веб-редактор",webFoot:"HTML5 · WebGL · Бесплатно · MIT",windowsText:"Версия для Windows планируется.",androidText:"Поддержка редактора на Android планируется.",comingSoon:"Скоро",
       downloadNote:"Уже используешь KET Engine? На GitHub доступны исходный код, заметки к релизам и обновления проекта.",footerLine:"Небольшой движок для больших идей.",releases:"Релизы",madeWith:"Создан для любознательных разработчиков.",
       downloadWait:"Ищем файл Linux-версии…",downloadError:"Не удалось автоматически найти Linux-файл. Открываем страницу релиза."
     },
@@ -62,7 +62,7 @@
       step3Title:"Перевір і експортуй",step3Text:"Запусти гру, вдоскональ її та експортуй для вебу.",
       downloadKicker:"ПОЧАТИ РОБОТУ",downloadTitle:"Обери платформу.",downloadIntro:"KET Engine безкоштовний. Обери платформу, щоб дізнатися про доступність.",
       availableNow:"ВЖЕ ДОСТУПНО",planned:"У РОЗРОБЦІ",linuxText:"Нативний редактор для 64-бітного Linux.",downloadLinux:"Завантажити для Linux",
-      linuxFoot:"Linux x86_64 · Безкоштовно · MIT",windowsText:"Версія для Windows планується.",androidText:"Підтримка редактора на Android планується.",comingSoon:"Незабаром",
+      linuxFoot:"Linux x86_64 · Безкоштовно · MIT",webText:"Спробуй KET Engine просто у браузері — без встановлення.",launchWeb:"Відкрити веб-редактор",webFoot:"HTML5 · WebGL · Безкоштовно · MIT",windowsText:"Версія для Windows планується.",androidText:"Підтримка редактора на Android планується.",comingSoon:"Незабаром",
       downloadNote:"Вже використовуєш KET Engine? На GitHub доступні вихідний код, нотатки до релізів та оновлення проєкту.",footerLine:"Невеликий рушій для великих ідей.",releases:"Релізи",madeWith:"Створено для допитливих розробників.",
       downloadWait:"Шукаємо файл Linux-версії…",downloadError:"Не вдалося автоматично знайти Linux-файл. Відкриваємо сторінку релізу."
     }
@@ -75,8 +75,8 @@
   const toast = document.getElementById("downloadStatus");
   const menuToggle = document.getElementById("menuToggle");
   const mobileNav = document.getElementById("mobileNav");
-  const releaseApi = "https://api.github.com/repos/222igorivanovich-ops/KET-Engine/releases/tags/v2.0.0";
-  const releasePage = "https://github.com/222igorivanovich-ops/KET-Engine/releases/tag/v2.0.0";
+  const releaseApi = "https://api.github.com/repos/222igorivanovich-ops/KET-Engine/releases/tags/v2.0.1";
+  const releasePage = "https://github.com/222igorivanovich-ops/KET-Engine/releases/tag/v2.0.1";
 
   function detectedLanguage() {
     const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
