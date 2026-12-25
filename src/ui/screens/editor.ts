@@ -681,7 +681,7 @@ export function renderEditor(
   const statusbar = document.createElement('footer');
   statusbar.className = 'statusbar';
   const modeLabel = project.mode === 'visual' ? t(mobileLang, 'modeVisual') : t(mobileLang, 'modeCode');
-  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.0.2</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.0.2.1</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
 
   shell.append(topbar.element, main, mobileSwitcher, statusbar);
   container.innerHTML = '';

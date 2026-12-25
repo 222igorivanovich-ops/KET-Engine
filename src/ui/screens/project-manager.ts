@@ -26,7 +26,7 @@ export function renderProjectManager(container: HTMLElement, callbacks: ProjectM
 
   const brand = document.createElement('div');
   brand.className = 'pm-brand';
-  brand.innerHTML = `<img src="${mascot.logo}" alt="KET" style="width:26px;height:26px;object-fit:contain;" /><span>KET Engine</span><span class="pm-version">v2.0.2</span>`;
+  brand.innerHTML = `<img src="${mascot.logo}" alt="KET" style="width:26px;height:26px;object-fit:contain;" /><span>KET Engine</span><span class="pm-version">v2.0.2.1</span>`;
 
   const headerActions = document.createElement('div');
   headerActions.className = 'pm-header-actions';

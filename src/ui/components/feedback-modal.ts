@@ -64,18 +64,14 @@ export function showFeedbackModal(): void {
   cancelBtn.type = 'button';
   cancelBtn.textContent = 'Отмена';
 
-  const sendBtn = document.createElement('button');
+  const sendBtn = document.createElement('a');
   sendBtn.className = 'btn btn-primary';
-  sendBtn.type = 'button';
+  sendBtn.target = '_blank';
+  sendBtn.rel = 'noopener noreferrer';
   sendBtn.textContent = 'Отправить на GitHub';
+  sendBtn.style.textDecoration = 'none';
 
-  const close = () => backdrop.remove();
-  cancelBtn.addEventListener('click', close);
-  backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop) close();
-  });
-
-  sendBtn.addEventListener('click', () => {
+  const updateHref = () => {
     const title = titleInput.value.trim() || 'Feedback from KET Engine';
     const text = msgInput.value.trim();
     const label = kindSelect.value;
@@ -84,8 +80,23 @@ export function showFeedbackModal(): void {
       body: text || '(без описания)',
       labels: label,
     });
-    window.open(`${REPO_ISSUES_NEW}?${params.toString()}`, '_blank', 'noopener');
-    close();
+    sendBtn.href = `${REPO_ISSUES_NEW}?${params.toString()}`;
+  };
+  updateHref();
+
+  kindSelect.addEventListener('change', updateHref);
+  titleInput.addEventListener('input', updateHref);
+  msgInput.addEventListener('input', updateHref);
+
+  const close = () => backdrop.remove();
+  cancelBtn.addEventListener('click', close);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) close();
+  });
+
+  sendBtn.addEventListener('click', () => {
+    updateHref();
+    window.setTimeout(close, 150);
   });
 
   footer.append(cancelBtn, sendBtn);

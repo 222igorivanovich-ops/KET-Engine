@@ -186,6 +186,19 @@ def run_gtk(url):
 
     webview.connect("run-file-chooser", on_run_file_chooser)
 
+    # Открывать внешние ссылки (например, GitHub Issues) в системном браузере
+    def on_decide_policy(wv, decision, decision_type):
+        if decision_type == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
+            nav_action = decision.get_navigation_action()
+            uri = nav_action.get_request().get_uri()
+            if uri and (uri.startswith("https://") or uri.startswith("http://")):
+                webbrowser.open(uri)
+                decision.ignore()
+                return True
+        return False
+
+    webview.connect("decide-policy", on_decide_policy)
+
     window = Gtk.Window(title=APP_NAME)
     window.set_default_size(1280, 800)
     window.set_position(Gtk.WindowPosition.CENTER)
