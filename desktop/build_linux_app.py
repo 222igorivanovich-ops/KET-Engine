@@ -190,13 +190,18 @@ def run_gtk(url):
     window.set_default_size(1280, 800)
     window.set_position(Gtk.WindowPosition.CENTER)
 
-    icon_data = ASSETS.get("/icon.svg")
+    icon_data = ASSETS.get("/icon.png")
     if icon_data:
         try:
-            loader = GdkPixbuf.PixbufLoader.new_with_type("svg")
+            from gi.repository import GLib
+            GLib.set_prgname("ket-engine")
+            GLib.set_application_name(APP_NAME)
+            loader = GdkPixbuf.PixbufLoader.new_with_type("png")
             loader.write(icon_data)
             loader.close()
-            window.set_icon(loader.get_pixbuf())
+            pixbuf = loader.get_pixbuf()
+            Gtk.Window.set_default_icon(pixbuf)
+            window.set_icon(pixbuf)
         except Exception:
             pass
 
@@ -225,6 +230,10 @@ if __name__ == "__main__":
 '''
 
 def main():
+    import shutil
+    import subprocess
+    import tempfile
+
     if not DIST_DIR.exists():
         raise SystemExit("Папка dist/ не найдена. Сначала выполните npm run build.")
 
@@ -234,21 +243,68 @@ def main():
             if file_path.is_file():
                 rel = file_path.relative_to(DIST_DIR)
                 tf.add(file_path, arcname=str(rel))
-        icon_path = ROOT / "desktop" / "ket-engine.svg"
+        icon_path = ROOT / "src" / "assets" / "mascot" / "cat_sleep.png"
         if icon_path.exists():
-            tf.add(icon_path, arcname="icon.svg")
+            tf.add(icon_path, arcname="icon.png")
 
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
     # Перенос строк по 76 символов для аккуратного файла
     wrapped = "\n".join(b64[i:i+76] for i in range(0, len(b64), 76))
     script = LAUNCHER_TEMPLATE.replace("__ARCHIVE_B64__", wrapped)
+    script_bytes = script.encode("utf-8")
 
-    OUT_FILE.write_text(script, encoding="utf-8")
+    gcc = shutil.which("gcc")
+    if gcc:
+        # Собираем настоящий ELF-бинарник, чтобы Linux/Nemo воспринимал файл как приложение, а не текст
+        with tempfile.TemporaryDirectory() as tmp:
+            c_path = Path(tmp) / "stub.c"
+            payload_c = ", ".join(str(b) for b in script_bytes)
+            c_code = f"""
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+static const unsigned char PAYLOAD[] = {{ {payload_c} }};
+static const size_t PAYLOAD_LEN = sizeof(PAYLOAD);
+
+int main(void) {{
+    int fd[2];
+    if (pipe(fd) != 0) return 1;
+    pid_t pid = fork();
+    if (pid < 0) return 1;
+    if (pid == 0) {{
+        close(fd[1]);
+        dup2(fd[0], STDIN_FILENO);
+        close(fd[0]);
+        char *args[] = {{ "python3", "-", NULL }};
+        execvp("python3", args);
+        _exit(127);
+    }}
+    close(fd[0]);
+    size_t written = 0;
+    while (written < PAYLOAD_LEN) {{
+        ssize_t n = write(fd[1], PAYLOAD + written, PAYLOAD_LEN - written);
+        if (n <= 0) break;
+        written += (size_t)n;
+    }}
+    close(fd[1]);
+    int status = 0;
+    waitpid(pid, &status, 0);
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}}
+"""
+            c_path.write_text(c_code, encoding="utf-8")
+            subprocess.run([gcc, "-O2", "-s", "-o", str(OUT_FILE), str(c_path)], check=True)
+    else:
+        OUT_FILE.write_text(script, encoding="utf-8")
+
     mode = OUT_FILE.stat().st_mode
     OUT_FILE.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
     size_kb = OUT_FILE.stat().st_size / 1024
-    print(f"Готово: {OUT_FILE} ({size_kb:.1f} КБ)")
+    kind = "ELF" if gcc else "Python"
+    print(f"Готово ({kind}): {OUT_FILE} ({size_kb:.1f} КБ)")
 
 if __name__ == "__main__":
     main()

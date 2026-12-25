@@ -1,6 +1,8 @@
+import { t } from '../../core/i18n';
 import { icons } from '../../core/icons';
+import { loadSettings } from '../../core/settings';
 import { createProject } from '../../core/storage';
-import type { ProjectLogicMode, ProjectRecord } from '../../core/types';
+import type { ProjectLogicMode, ProjectRecord, ProjectTemplate } from '../../core/types';
 import { inferKindFromName, readFileAsDataUrl, readFileAsText } from '../../core/vfs';
 import { showSettingsModal } from '../components/settings-modal';
 
@@ -10,8 +12,9 @@ export interface CreateProjectCallbacks {
 }
 
 export function renderCreateProject(container: HTMLElement, callbacks: CreateProjectCallbacks): void {
+  const lang = loadSettings().language;
   let mode: ProjectLogicMode = 'visual';
-  let template: 'empty' | 'demo' = 'empty';
+  let template: ProjectTemplate = 'empty';
   let selectedFiles: File[] = [];
 
   const screen = document.createElement('div');
@@ -149,20 +152,27 @@ export function renderCreateProject(container: HTMLElement, callbacks: CreatePro
 
   const templateGrid = document.createElement('div');
   templateGrid.className = 'mode-grid';
+  templateGrid.style.gridTemplateColumns = 'repeat(3, 1fr)';
 
   const emptyTpl = document.createElement('button');
   emptyTpl.type = 'button';
   emptyTpl.className = 'mode-option selected';
-  emptyTpl.innerHTML = `<span class="mode-option-title">Пустой проект</span><span class="mode-option-desc">Чистая сцена без лишних объектов и скриптов.</span>`;
+  emptyTpl.innerHTML = `<span class="mode-option-title">${t(lang, 'tplEmpty')}</span><span class="mode-option-desc">${t(lang, 'tplEmptyDesc')}</span>`;
 
   const demoTpl = document.createElement('button');
   demoTpl.type = 'button';
   demoTpl.className = 'mode-option';
-  demoTpl.innerHTML = `<span class="mode-option-title">Заготовка: Платформер</span><span class="mode-option-desc">Готовый пример с землёй, игроком и управлением.</span>`;
+  demoTpl.innerHTML = `<span class="mode-option-title">${t(lang, 'tplDemo')}</span><span class="mode-option-desc">${t(lang, 'tplDemoDesc')}</span>`;
+
+  const topDownTpl = document.createElement('button');
+  topDownTpl.type = 'button';
+  topDownTpl.className = 'mode-option';
+  topDownTpl.innerHTML = `<span class="mode-option-title">Top-Down</span><span class="mode-option-desc">WASD, стены, камера и триггер цели.</span>`;
 
   const syncTplUI = () => {
     emptyTpl.classList.toggle('selected', template === 'empty');
     demoTpl.classList.toggle('selected', template === 'demo');
+    topDownTpl.classList.toggle('selected', template === 'topdown');
   };
   emptyTpl.addEventListener('click', () => {
     template = 'empty';
@@ -172,8 +182,12 @@ export function renderCreateProject(container: HTMLElement, callbacks: CreatePro
     template = 'demo';
     syncTplUI();
   });
+  topDownTpl.addEventListener('click', () => {
+    template = 'topdown';
+    syncTplUI();
+  });
 
-  templateGrid.append(emptyTpl, demoTpl);
+  templateGrid.append(emptyTpl, demoTpl, topDownTpl);
   templateField.append(templateLabel, templateGrid);
 
   const importField = document.createElement('div');

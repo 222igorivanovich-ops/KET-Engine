@@ -12,6 +12,7 @@ export interface SceneViewOptions {
   settings: EngineSettings;
   onSelectNode: (nodeId: string | null) => void;
   onMoveNode: (nodeId: string, x: number, y: number) => void;
+  onDropAsset?: (asset: { path: string; name: string; kind: string }, x: number, y: number) => void;
   onViewportTabChange?: (tab: ViewportTab) => void;
   onSelectSceneTab?: (path: string) => void;
   onCloseSceneTab?: (path: string) => void;
@@ -215,7 +216,7 @@ export function renderSceneView(options: SceneViewOptions): {
   };
 
   const rebuildNodes = () => {
-    nodesLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    nodesLayer.removeChildren().forEach((c) => c.destroy({ children: true, texture: false, textureSource: false }));
     if (!currentScene) return;
     for (const node of currentScene.nodes) {
       const visual = buildPixiNodeVisual(node, textures, true);
@@ -339,6 +340,27 @@ export function renderSceneView(options: SceneViewOptions): {
   });
 
   canvasHost.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Приём изображений из панели «Файлы» -> создаём Sprite2D на сцене
+  canvasHost.addEventListener('dragover', (e) => {
+    if (e.dataTransfer?.types.includes('application/x-ket-asset')) {
+      e.preventDefault();
+    }
+  });
+  canvasHost.addEventListener('drop', (e) => {
+    const raw = e.dataTransfer?.getData('application/x-ket-asset');
+    if (!raw || !options.onDropAsset) return;
+    e.preventDefault();
+    try {
+      const asset = JSON.parse(raw) as { path: string; name: string; kind: string };
+      const pt = screenToWorld(e.clientX, e.clientY);
+      const x = settings.snapToGrid ? Math.round(pt.x / settings.gridSize) * settings.gridSize : Math.round(pt.x);
+      const y = settings.snapToGrid ? Math.round(pt.y / settings.gridSize) * settings.gridSize : Math.round(pt.y);
+      options.onDropAsset(asset, x, y);
+    } catch {
+      // ignore invalid drop
+    }
+  });
 
   canvasHost.addEventListener(
     'wheel',

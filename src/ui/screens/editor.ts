@@ -23,6 +23,7 @@ import type {
   WorkspaceMode,
 } from '../../core/types';
 import { getEntry, listEntries, putEntry } from '../../core/vfs';
+import { showAssetPreviewModal } from '../components/asset-preview-modal';
 import { showCreateNodeModal } from '../components/create-node-modal';
 import { showPromptModal } from '../components/modal';
 import { showSettingsModal } from '../components/settings-modal';
@@ -77,7 +78,7 @@ export function renderEditor(
       selectedNodeId = scene.nodes[0]?.id ?? null;
     }
     refreshSceneOnly();
-    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries);
+    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries, scene.nodes);
     setDirty(true);
     log('debug', 'info', label);
   };
@@ -171,7 +172,7 @@ export function renderEditor(
     topbar.setSceneLabel(scene.name, false);
     syncSceneTabs();
     hierarchy.update(scene.nodes, selectedNodeId);
-    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries);
+    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries, scene.nodes);
     await sceneView.refreshScene(scene, selectedNodeId, entries);
   };
 
@@ -185,7 +186,7 @@ export function renderEditor(
     onSelectNode(nodeId) {
       selectedNodeId = nodeId;
       hierarchy.update(scene.nodes, selectedNodeId);
-      inspector.update(scene.nodes.find((n) => n.id === nodeId) ?? null, entries);
+      inspector.update(scene.nodes.find((n) => n.id === nodeId) ?? null, entries, scene.nodes);
       sceneView.setSelection(nodeId);
     },
     onMoveNode(nodeId, x, y) {
@@ -194,8 +195,23 @@ export function renderEditor(
       recordHistory();
       target.position.x = x;
       target.position.y = y;
-      inspector.update(target, entries);
+      inspector.update(target, entries, scene.nodes);
       setDirty(true);
+    },
+    onDropAsset(asset, x, y) {
+      if (asset.kind !== 'image') return;
+      recordHistory();
+      const baseName = asset.name.replace(/\.[^.]+$/, '') || 'Sprite';
+      const spr = createNode('Sprite2D', baseName, scene.nodes[0]?.id ?? null, {
+        position: { x, y },
+        props: { width: 64, height: 64, texturePath: asset.path, color: '#ffffff' },
+      });
+      scene.nodes.push(spr);
+      selectedNodeId = spr.id;
+      refreshSceneOnly();
+      inspector.update(spr, entries, scene.nodes);
+      setDirty(true);
+      log('console', 'info', `Добавлен спрайт «${spr.name}» из ${asset.path}.`);
     },
     onViewportTabChange(tab) {
       if (tab === 'scene') {
@@ -238,7 +254,7 @@ export function renderEditor(
     scene.nodes.push(copy);
     selectedNodeId = copy.id;
     refreshSceneOnly();
-    inspector.update(copy, entries);
+    inspector.update(copy, entries, scene.nodes);
     setDirty(true);
     log('console', 'info', `Дублирован узел: ${copy.name}`);
   };
@@ -262,7 +278,7 @@ export function renderEditor(
     scene.nodes = scene.nodes.filter((n) => !toRemove.has(n.id));
     selectedNodeId = scene.nodes[0]?.id ?? null;
     refreshSceneOnly();
-    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries);
+    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries, scene.nodes);
     setDirty(true);
     log('console', 'info', `Удалён узел: ${target.name}`);
   };
@@ -277,7 +293,7 @@ export function renderEditor(
         scene.nodes.push(newNode);
         selectedNodeId = newNode.id;
         refreshSceneOnly();
-        inspector.update(newNode, entries);
+        inspector.update(newNode, entries, scene.nodes);
         setDirty(true);
         log('console', 'info', `Добавлен узел «${newNode.name}» (${nodeType}).`);
       },
@@ -330,7 +346,7 @@ export function renderEditor(
       selectedNodeId = nodeId;
       hierarchy.update(scene.nodes, selectedNodeId);
       sceneView.setSelection(nodeId);
-      inspector.update(scene.nodes.find((n) => n.id === nodeId) ?? null, entries);
+      inspector.update(scene.nodes.find((n) => n.id === nodeId) ?? null, entries, scene.nodes);
     },
     onAddNode: openAddNodeModal,
     onToggleVisible(nodeId) {
@@ -363,6 +379,8 @@ export function renderEditor(
       } else if (entry.kind === 'animation') {
         activeAnimPath = entry.path;
         switchWorkspace('animation');
+      } else if (entry.kind === 'image' || entry.kind === 'audio') {
+        showAssetPreviewModal(entry);
       } else {
         log('output', 'info', `Выбран ресурс: ${entry.path}`);
       }
@@ -405,7 +423,7 @@ export function renderEditor(
           scene.nodes.push(tmNode);
           selectedNodeId = tmNode.id;
           refreshSceneOnly();
-          inspector.update(tmNode, entries);
+          inspector.update(tmNode, entries, scene.nodes);
           setDirty(true);
           return tmNode;
         },
@@ -654,7 +672,7 @@ export function renderEditor(
   const statusbar = document.createElement('footer');
   statusbar.className = 'statusbar';
   const modeLabel = project.mode === 'visual' ? t(mobileLang, 'modeVisual') : t(mobileLang, 'modeCode');
-  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v1.0.2</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v1.0.3</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
 
   shell.append(topbar.element, main, mobileSwitcher, statusbar);
   container.innerHTML = '';

@@ -4,6 +4,7 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 export type UiMode = 'full' | 'simple';
 export type ProjectLogicMode = 'visual' | 'code';
+export type ProjectTemplate = 'empty' | 'demo' | 'topdown';
 export type WorkspaceMode = 'scene' | 'visual' | 'code' | 'animation' | 'tilemap';
 export type ViewportTab = 'scene' | 'game';
 export type BottomTab = 'console' | 'output' | 'debug';
@@ -159,7 +160,7 @@ export interface ProjectRecord {
   id: string;
   name: string;
   mode: ProjectLogicMode;
-  template?: 'empty' | 'demo';
+  template?: ProjectTemplate;
   projectFolder?: string;
   createdAt: string;
   updatedAt: string;

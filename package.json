@@ -1,6 +1,6 @@
 {
   "name": "ket-engine",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "license": "MIT",
   "description": "KET Engine — лёгкий 2D-движок для создания браузерных игр",

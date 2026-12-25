@@ -262,6 +262,16 @@ export function renderFileSystem(options: FileSystemOptions): {
       item.innerHTML = getFileIcon(file.kind);
       item.append(nameSpan, sizeSpan, rowActions);
 
+      if (file.kind === 'image' || file.kind === 'audio') {
+        item.draggable = true;
+        item.addEventListener('dragstart', (e) => {
+          e.dataTransfer?.setData(
+            'application/x-ket-asset',
+            JSON.stringify({ path: file.path, name: file.name, kind: file.kind }),
+          );
+        });
+      }
+
       item.addEventListener('click', () => {
         selectedPath = file.path;
         draw();
