@@ -49,6 +49,8 @@ export function renderFileSystem(options: FileSystemOptions): {
 } {
   let entries = options.entries;
   let selectedPath: string | null = null;
+  let searchQuery = '';
+  let kindFilter: 'all' | 'scene' | 'script' | 'image' | 'audio' = 'all';
 
   const panel = document.createElement('section');
   panel.className = 'panel panel-filesystem';
@@ -167,6 +169,26 @@ export function renderFileSystem(options: FileSystemOptions): {
   actions.append(newFolderBtn, newFileBtn, uploadBtn, fileInput);
   header.append(title, actions);
 
+  const filterWrap = document.createElement('div');
+  filterWrap.style.cssText = 'display:flex;gap:4px;padding:4px 6px;border-bottom:1px solid var(--border-color);flex-shrink:0;';
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.className = 'input input-sm';
+  searchInput.placeholder = 'Поиск...';
+  const kindSel = document.createElement('select');
+  kindSel.className = 'select input-sm';
+  kindSel.style.width = '78px';
+  kindSel.innerHTML = `<option value="all">Все</option><option value="scene">Сцены</option><option value="script">Код</option><option value="image">Фото</option><option value="audio">Аудио</option>`;
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value;
+    draw();
+  });
+  kindSel.addEventListener('change', () => {
+    kindFilter = kindSel.value as typeof kindFilter;
+    draw();
+  });
+  filterWrap.append(searchInput, kindSel);
+
   const body = document.createElement('div');
   body.className = 'panel-body';
 
@@ -192,7 +214,13 @@ export function renderFileSystem(options: FileSystemOptions): {
 
   const draw = () => {
     list.innerHTML = '';
+    const q = searchQuery.trim().toLowerCase();
     for (const file of entries) {
+      if (q && !file.name.toLowerCase().includes(q)) continue;
+      if (kindFilter !== 'all' && file.kind !== 'folder') {
+        if (kindFilter === 'script' && file.kind !== 'script' && file.kind !== 'logic') continue;
+        if (kindFilter !== 'script' && file.kind !== kindFilter) continue;
+      }
       const depth = Math.max(0, file.path.replace('res://', '').split('/').length - 1);
       const item = document.createElement('div');
       item.className = file.path === selectedPath ? 'tree-item selected' : 'tree-item';
@@ -286,7 +314,7 @@ export function renderFileSystem(options: FileSystemOptions): {
   };
 
   draw();
-  panel.append(header, body);
+  panel.append(header, filterWrap, body);
 
   return {
     element: panel,

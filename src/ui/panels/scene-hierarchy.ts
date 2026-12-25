@@ -54,6 +54,18 @@ export function renderSceneHierarchy(options: SceneHierarchyOptions): {
 
   header.append(title, actions);
 
+  let lastNodes = options.nodes;
+  let lastSelected = options.selectedNodeId;
+  let searchQuery = '';
+
+  const searchWrap = document.createElement('div');
+  searchWrap.style.cssText = 'padding:4px 6px;border-bottom:1px solid var(--border-color);flex-shrink:0;';
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.className = 'input input-sm';
+  searchInput.placeholder = 'Поиск узла...';
+  searchWrap.appendChild(searchInput);
+
   const body = document.createElement('div');
   body.className = 'panel-body';
 
@@ -62,10 +74,18 @@ export function renderSceneHierarchy(options: SceneHierarchyOptions): {
   body.appendChild(list);
 
   const draw = (nodes: SceneNode[], selectedNodeId: string | null) => {
+    lastNodes = nodes;
+    lastSelected = selectedNodeId;
     list.innerHTML = '';
+    const q = searchQuery.trim().toLowerCase();
+
     const renderBranch = (parentId: string | null, depth: number) => {
       const children = nodes.filter((node) => node.parentId === parentId);
       for (const node of children) {
+        if (q && !node.name.toLowerCase().includes(q) && !node.type.toLowerCase().includes(q)) {
+          renderBranch(node.id, depth);
+          continue;
+        }
         const item = document.createElement('div');
         const classes = ['tree-item'];
         if (node.id === selectedNodeId) classes.push('selected');
@@ -132,8 +152,13 @@ export function renderSceneHierarchy(options: SceneHierarchyOptions): {
     renderBranch(null, 0);
   };
 
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value;
+    draw(lastNodes, lastSelected);
+  });
+
   draw(options.nodes, options.selectedNodeId);
-  panel.append(header, body);
+  panel.append(header, searchWrap, body);
 
   return {
     element: panel,

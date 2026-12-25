@@ -16,6 +16,7 @@ export interface TopbarOptions {
   onSaveScene: () => void;
   onNewScene: () => void;
   onExportHtml: () => void;
+  onExportAndroid: () => void;
   onBackupProject: () => void;
   onOpenSettings: () => void;
   onAddNode: () => void;
@@ -123,6 +124,7 @@ export function renderTopbar(options: TopbarOptions): {
       { label: t(l, 'runGame'), shortcut: 'F5', onClick: () => options.onPlayStateChange('playing') },
       { separator: true },
       { label: t(l, 'exportHtml'), onClick: options.onExportHtml },
+      { label: 'Android APK / AAB (WebView)', onClick: options.onExportAndroid },
       { label: t(l, 'backupProject'), onClick: options.onBackupProject },
       { separator: true },
       { label: t(l, 'engineSettings'), onClick: options.onOpenSettings },

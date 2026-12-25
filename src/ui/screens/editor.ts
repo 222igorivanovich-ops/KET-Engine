@@ -1,4 +1,5 @@
 import { downloadProjectBackup } from '../../core/backup';
+import { exportAndroidProjectGuide } from '../../core/export-android';
 import { exportProjectToHtml } from '../../core/export-html';
 import { t } from '../../core/i18n';
 import { syncProjectToDisk } from '../../core/native-bridge';
@@ -543,6 +544,10 @@ export function renderEditor(
       exportProjectToHtml(project, scene, entries);
       log('output', 'info', `Проект экспортирован в HTML5 (${project.name}.html).`);
     },
+    onExportAndroid() {
+      exportAndroidProjectGuide(project, scene, entries);
+      log('output', 'info', `Экспортирован Android WebView-пакет (APK/AAB, targetSdk 36).`);
+    },
     onBackupProject() {
       void saveScene(true).then(() => {
         downloadProjectBackup(project, entries);
@@ -672,7 +677,7 @@ export function renderEditor(
   const statusbar = document.createElement('footer');
   statusbar.className = 'statusbar';
   const modeLabel = project.mode === 'visual' ? t(mobileLang, 'modeVisual') : t(mobileLang, 'modeCode');
-  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v1.0.3</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.0.0</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
 
   shell.append(topbar.element, main, mobileSwitcher, statusbar);
   container.innerHTML = '';

@@ -20,7 +20,14 @@ const BLOCK_META: Record<
   set_pos: { title: 'Задать позицию', group: 'action', defaultParams: { x: '0', y: '0' }, hasIn: true, hasOut: true },
   move_by: { title: 'Сместить (dt)', group: 'action', defaultParams: { dx: '180', dy: '0' }, hasIn: true, hasOut: true },
   rotate_by: { title: 'Повернуть (dt)', group: 'action', defaultParams: { deg: '90' }, hasIn: true, hasOut: true },
+  set_scale: { title: 'Задать масштаб', group: 'action', defaultParams: { sx: '1', sy: '1' }, hasIn: true, hasOut: true },
+  set_visible: { title: 'Видимость (0/1)', group: 'action', defaultParams: { visible: '1' }, hasIn: true, hasOut: true },
+  set_text: { title: 'Текст Label', group: 'action', defaultParams: { target: 'HUD_Score', text: 'Очки: 1' }, hasIn: true, hasOut: true },
+  play_sound: { title: 'Звук (путь)', group: 'action', defaultParams: { path: 'res://assets/hit.wav' }, hasIn: true, hasOut: true },
+  set_var: { title: 'Задать переменную', group: 'logic', defaultParams: { name: 'score', value: '0' }, hasIn: true, hasOut: true },
+  add_var: { title: 'Прибавить к перем.', group: 'logic', defaultParams: { name: 'score', delta: '1' }, hasIn: true, hasOut: true },
   if_cond: { title: 'Условие (A > B)', group: 'logic', defaultParams: { left: '1', right: '0' }, hasIn: true, hasOut: true },
+  load_scene: { title: 'Сменить сцену', group: 'logic', defaultParams: { path: 'res://scenes/main.ketscene' }, hasIn: true, hasOut: false },
   log: { title: 'Вывод в консоль', group: 'logic', defaultParams: { text: 'Привет!' }, hasIn: true, hasOut: false },
 };
 

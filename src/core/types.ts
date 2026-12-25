@@ -197,7 +197,14 @@ export type LogicBlockKind =
   | 'set_pos'
   | 'move_by'
   | 'rotate_by'
+  | 'set_scale'
+  | 'set_visible'
+  | 'set_text'
+  | 'set_var'
+  | 'add_var'
   | 'if_cond'
+  | 'play_sound'
+  | 'load_scene'
   | 'log';
 
 export interface LogicBlock {

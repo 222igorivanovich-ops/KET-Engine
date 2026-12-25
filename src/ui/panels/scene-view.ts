@@ -149,6 +149,21 @@ export function renderSceneView(options: SceneViewOptions): {
         const rh = isTopLeft ? (node.props.fontSize ?? 20) + 8 : h + 8;
         selectionGraphics.rect(rx, ry, rw, rh).stroke({ width: 1.5 / zoom, color: 0xf97316 });
         selectionGraphics.circle(x, y, 4 / zoom).fill(0xf97316);
+
+        // Угловые ручки изменения размера (gizmo)
+        if (!isTopLeft && node.parentId !== null) {
+          const hs = 6 / zoom;
+          const corners = [
+            [rx, ry],
+            [rx + rw, ry],
+            [rx, ry + rh],
+            [rx + rw, ry + rh],
+          ];
+          for (const [cx, cy] of corners) {
+            selectionGraphics.rect(cx - hs / 2, cy - hs / 2, hs, hs).fill(0xffffff);
+            selectionGraphics.rect(cx - hs / 2, cy - hs / 2, hs, hs).stroke({ width: 1 / zoom, color: 0xf97316 });
+          }
+        }
       }
     }
     requestRender();
@@ -263,9 +278,33 @@ export function renderSceneView(options: SceneViewOptions): {
     return null;
   };
 
-  // Интерактивное перетаскивание узлов и панорамирование
+  // Интерактивное перетаскивание узлов, изменение размера (gizmo) и панорамирование
   let draggingNode: { id: string; offsetX: number; offsetY: number } | null = null;
+  let resizingNode: { id: string; startX: number; startY: number; origW: number; origH: number } | null = null;
   let panning: { startX: number; startY: number; origPanX: number; origPanY: number } | null = null;
+
+  const hitTestCorner = (wx: number, wy: number): SceneNode | null => {
+    if (!currentScene || !currentSelectedId) return null;
+    const node = currentScene.nodes.find((n) => n.id === currentSelectedId);
+    if (!node || node.type === 'Label' || node.parentId === null) return null;
+    const w = (node.props.width ?? 48) * node.scale.x;
+    const h = (node.props.height ?? 48) * node.scale.y;
+    const rx = node.position.x - w / 2 - 4;
+    const ry = node.position.y - h / 2 - 4;
+    const rw = w + 8;
+    const rh = h + 8;
+    const r = 10 / zoom;
+    const corners = [
+      [rx, ry],
+      [rx + rw, ry],
+      [rx, ry + rh],
+      [rx + rw, ry + rh],
+    ];
+    for (const [cx, cy] of corners) {
+      if (Math.abs(wx - cx) <= r && Math.abs(wy - cy) <= r) return node;
+    }
+    return null;
+  };
 
   canvasHost.addEventListener('pointerdown', (e) => {
     if (activeTab !== 'scene' || activeWorkspace !== 'scene') return;
@@ -275,6 +314,18 @@ export function renderSceneView(options: SceneViewOptions): {
       return;
     }
     const worldPt = screenToWorld(e.clientX, e.clientY);
+    const cornerHit = hitTestCorner(worldPt.x, worldPt.y);
+    if (cornerHit) {
+      resizingNode = {
+        id: cornerHit.id,
+        startX: worldPt.x,
+        startY: worldPt.y,
+        origW: cornerHit.props.width ?? 48,
+        origH: cornerHit.props.height ?? 48,
+      };
+      canvasHost.setPointerCapture(e.pointerId);
+      return;
+    }
     const hit = hitTestNode(worldPt.x, worldPt.y);
     if (hit) {
       currentSelectedId = hit.id;
@@ -298,6 +349,23 @@ export function renderSceneView(options: SceneViewOptions): {
       panX = panning.origPanX + (e.clientX - panning.startX);
       panY = panning.origPanY + (e.clientY - panning.startY);
       drawGridAndSelection();
+      return;
+    }
+    if (resizingNode && currentScene) {
+      const worldPt = screenToWorld(e.clientX, e.clientY);
+      const target = currentScene.nodes.find((n) => n.id === resizingNode!.id);
+      if (target) {
+        let nw = Math.max(8, Math.round(resizingNode.origW + (worldPt.x - resizingNode.startX) * 2));
+        let nh = Math.max(8, Math.round(resizingNode.origH + (worldPt.y - resizingNode.startY) * 2));
+        if (settings.snapToGrid) {
+          const gs = settings.gridSize;
+          nw = Math.max(gs, Math.round(nw / gs) * gs);
+          nh = Math.max(gs, Math.round(nh / gs) * gs);
+        }
+        target.props.width = nw;
+        target.props.height = nh;
+        rebuildNodes();
+      }
       return;
     }
     if (draggingNode && currentScene) {
@@ -324,6 +392,13 @@ export function renderSceneView(options: SceneViewOptions): {
   });
 
   canvasHost.addEventListener('pointerup', (e) => {
+    if (resizingNode && currentScene) {
+      const target = currentScene.nodes.find((n) => n.id === resizingNode!.id);
+      if (target) {
+        options.onMoveNode(target.id, target.position.x, target.position.y);
+      }
+      resizingNode = null;
+    }
     if (draggingNode && currentScene) {
       const target = currentScene.nodes.find((n) => n.id === draggingNode!.id);
       if (target) {

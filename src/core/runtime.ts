@@ -332,6 +332,7 @@ export class GameRuntime {
   private audioSystem: AudioSystem | null = null;
   private cameraState: CameraState = { x: 0, y: 0, zoom: 1 };
   private activeAnimStateId: string | null = null;
+  private logicVars = new Map<string, number>();
   private timerNodes: SceneNode[] = [];
   private pressedKeys = new Set<string>();
   private paused = false;
@@ -627,9 +628,45 @@ export class GameRuntime {
             node.rotation += (Number(block.params.deg ?? 0) || 0) * (dt || 1);
             break;
           }
+          case 'set_scale': {
+            node.scale.x = Number(block.params.sx ?? node.scale.x) || 1;
+            node.scale.y = Number(block.params.sy ?? node.scale.y) || 1;
+            break;
+          }
+          case 'set_visible': {
+            node.visible = block.params.visible !== '0' && block.params.visible !== 'false';
+            break;
+          }
+          case 'set_text': {
+            const targetName = (block.params.target || '').trim();
+            const target = targetName ? Array.from(this.nodeMap.values()).find((n) => n.name === targetName) : node;
+            if (target) target.props.text = block.params.text ?? '';
+            break;
+          }
+          case 'set_var': {
+            const k = (block.params.name || '').trim();
+            if (k) this.logicVars.set(k, Number(block.params.value ?? 0) || 0);
+            break;
+          }
+          case 'add_var': {
+            const k = (block.params.name || '').trim();
+            if (k) this.logicVars.set(k, (this.logicVars.get(k) ?? 0) + (Number(block.params.delta ?? 1) || 0));
+            break;
+          }
+          case 'play_sound': {
+            const p = (block.params.path || '').trim();
+            if (p) this.audioSystem?.play(p);
+            break;
+          }
+          case 'load_scene': {
+            onLog('info', `[Логика] Запрос смены сцены: ${block.params.path ?? ''}`);
+            break;
+          }
           case 'if_cond': {
-            const left = Number(block.params.left ?? 0);
-            const right = Number(block.params.right ?? 0);
+            const rawL = (block.params.left ?? '0').trim();
+            const rawR = (block.params.right ?? '0').trim();
+            const left = this.logicVars.has(rawL) ? this.logicVars.get(rawL)! : Number(rawL);
+            const right = this.logicVars.has(rawR) ? this.logicVars.get(rawR)! : Number(rawR);
             if (!(left > right)) continue;
             break;
           }
