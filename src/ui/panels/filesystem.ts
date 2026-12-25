@@ -1,4 +1,6 @@
+import { t } from '../../core/i18n';
 import { icons } from '../../core/icons';
+import { loadSettings } from '../../core/settings';
 import type { VfsEntry } from '../../core/types';
 import {
   deleteEntryRecursive,
@@ -55,7 +57,7 @@ export function renderFileSystem(options: FileSystemOptions): {
   header.className = 'panel-header';
 
   const title = document.createElement('span');
-  title.textContent = 'Файлы';
+  title.textContent = t(loadSettings().language, 'panelFiles');
 
   const actions = document.createElement('div');
   actions.className = 'panel-header-actions';

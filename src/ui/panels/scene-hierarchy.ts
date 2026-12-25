@@ -1,4 +1,6 @@
+import { t } from '../../core/i18n';
 import { icons } from '../../core/icons';
+import { loadSettings } from '../../core/settings';
 import type { SceneNode } from '../../core/types';
 
 export interface SceneHierarchyOptions {
@@ -38,7 +40,7 @@ export function renderSceneHierarchy(options: SceneHierarchyOptions): {
   header.className = 'panel-header';
 
   const title = document.createElement('span');
-  title.textContent = 'Иерархия сцены';
+  title.textContent = t(loadSettings().language, 'panelHierarchy');
 
   const actions = document.createElement('div');
   actions.className = 'panel-header-actions';

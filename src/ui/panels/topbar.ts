@@ -1,4 +1,6 @@
+import { t } from '../../core/i18n';
 import { icons } from '../../core/icons';
+import { loadSettings } from '../../core/settings';
 import type { EditorTool, PlayState, WorkspaceMode } from '../../core/types';
 import { showDocsModal } from '../components/docs-modal';
 import { openDropdown } from '../components/dropdown';
@@ -26,12 +28,12 @@ export interface TopbarOptions {
   onPlayStateChange: (state: PlayState) => void;
 }
 
-const WORKSPACES: Array<{ id: WorkspaceMode; label: string }> = [
-  { id: 'scene', label: 'Сцена' },
-  { id: 'tilemap', label: 'TileMap' },
-  { id: 'visual', label: 'Логика' },
-  { id: 'code', label: 'Код' },
-  { id: 'animation', label: 'Анимация' },
+const WORKSPACES: Array<{ id: WorkspaceMode; key: string }> = [
+  { id: 'scene', key: 'wsScene' },
+  { id: 'tilemap', key: 'wsTilemap' },
+  { id: 'visual', key: 'wsVisual' },
+  { id: 'code', key: 'wsCode' },
+  { id: 'animation', key: 'wsAnim' },
 ];
 
 export function renderTopbar(options: TopbarOptions): {
@@ -40,6 +42,7 @@ export function renderTopbar(options: TopbarOptions): {
   setPlayState: (state: PlayState) => void;
   setSceneLabel: (name: string, dirty: boolean) => void;
 } {
+  const lang = loadSettings().language;
   const bar = document.createElement('header');
   bar.className = 'topbar';
 
@@ -69,56 +72,60 @@ export function renderTopbar(options: TopbarOptions): {
   const fileBtn = document.createElement('button');
   fileBtn.className = 'topbar-menu-btn';
   fileBtn.type = 'button';
-  fileBtn.textContent = 'Файл';
+  fileBtn.textContent = t(lang, 'menuFile');
   fileBtn.addEventListener('click', () => {
+    const l = loadSettings().language;
     openDropdown(fileBtn, [
-      { label: 'Новая сцена', onClick: options.onNewScene },
-      { label: 'Сохранить сцену', shortcut: 'Ctrl+S', onClick: options.onSaveScene },
+      { label: t(l, 'newScene'), onClick: options.onNewScene },
+      { label: t(l, 'saveScene'), shortcut: 'Ctrl+S', onClick: options.onSaveScene },
       { separator: true },
-      { label: 'Настройки движка', onClick: options.onOpenSettings },
+      { label: t(l, 'engineSettings'), onClick: options.onOpenSettings },
       { separator: true },
-      { label: 'К проектам', onClick: options.onBackToProjects },
+      { label: t(l, 'backToProjects'), onClick: options.onBackToProjects },
     ]);
   });
 
   const editBtn = document.createElement('button');
   editBtn.className = 'topbar-menu-btn';
   editBtn.type = 'button';
-  editBtn.textContent = 'Правка';
+  editBtn.textContent = t(lang, 'menuEdit');
   editBtn.addEventListener('click', () => {
+    const l = loadSettings().language;
     openDropdown(editBtn, [
-      { label: 'Отменить', shortcut: 'Ctrl+Z', onClick: options.onUndo },
-      { label: 'Повторить', shortcut: 'Ctrl+Y', onClick: options.onRedo },
+      { label: t(l, 'undo'), shortcut: 'Ctrl+Z', onClick: options.onUndo },
+      { label: t(l, 'redo'), shortcut: 'Ctrl+Y', onClick: options.onRedo },
       { separator: true },
-      { label: 'Дублировать узел', shortcut: 'Ctrl+D', onClick: options.onDuplicateNode },
-      { label: 'Удалить узел', shortcut: 'Del', danger: true, onClick: options.onDeleteNode },
+      { label: t(l, 'duplicateNode'), shortcut: 'Ctrl+D', onClick: options.onDuplicateNode },
+      { label: t(l, 'deleteNode'), shortcut: 'Del', danger: true, onClick: options.onDeleteNode },
     ]);
   });
 
   const sceneBtn = document.createElement('button');
   sceneBtn.className = 'topbar-menu-btn';
   sceneBtn.type = 'button';
-  sceneBtn.textContent = 'Сцена';
+  sceneBtn.textContent = t(lang, 'menuScene');
   sceneBtn.addEventListener('click', () => {
+    const l = loadSettings().language;
     openDropdown(sceneBtn, [
-      { label: 'Добавить узел...', onClick: options.onAddNode },
-      { label: 'Новая сцена', onClick: options.onNewScene },
-      { label: 'Сохранить сцену', shortcut: 'Ctrl+S', onClick: options.onSaveScene },
+      { label: t(l, 'addNode'), onClick: options.onAddNode },
+      { label: t(l, 'newScene'), onClick: options.onNewScene },
+      { label: t(l, 'saveScene'), shortcut: 'Ctrl+S', onClick: options.onSaveScene },
     ]);
   });
 
   const projectBtn = document.createElement('button');
   projectBtn.className = 'topbar-menu-btn';
   projectBtn.type = 'button';
-  projectBtn.textContent = 'Проект';
+  projectBtn.textContent = t(lang, 'menuProject');
   projectBtn.addEventListener('click', () => {
+    const l = loadSettings().language;
     openDropdown(projectBtn, [
-      { label: 'Запустить игру', shortcut: 'F5', onClick: () => options.onPlayStateChange('playing') },
+      { label: t(l, 'runGame'), shortcut: 'F5', onClick: () => options.onPlayStateChange('playing') },
       { separator: true },
-      { label: 'Экспорт в HTML5 (.html)', onClick: options.onExportHtml },
-      { label: 'Резервная копия (.ketbak.json)', onClick: options.onBackupProject },
+      { label: t(l, 'exportHtml'), onClick: options.onExportHtml },
+      { label: t(l, 'backupProject'), onClick: options.onBackupProject },
       { separator: true },
-      { label: 'Настройки движка', onClick: options.onOpenSettings },
+      { label: t(l, 'engineSettings'), onClick: options.onOpenSettings },
     ]);
   });
 
@@ -158,7 +165,7 @@ export function renderTopbar(options: TopbarOptions): {
     const btn = document.createElement('button');
     btn.className = ws.id === options.activeWorkspace ? 'workspace-tab active' : 'workspace-tab';
     btn.type = 'button';
-    btn.textContent = ws.label;
+    btn.textContent = t(lang, ws.key);
     btn.addEventListener('click', () => options.onWorkspaceChange(ws.id));
     wsBtns.set(ws.id, btn);
     center.appendChild(btn);

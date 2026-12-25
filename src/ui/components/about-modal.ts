@@ -19,7 +19,7 @@ export function showAboutModal(): void {
     <div style="display:flex;align-items:center;gap:14px;">
       <img src="${mascot.logo}" alt="KET Engine" style="width:64px;height:64px;object-fit:contain;flex-shrink:0;" />
       <div>
-        <div style="font-size:18px;font-weight:700;color:var(--text-primary);">KET Engine v1.0.1</div>
+        <div style="font-size:18px;font-weight:700;color:var(--text-primary);">KET Engine v1.0.2</div>
         <div style="font-size:12px;color:var(--text-secondary);">Лёгкий 2D-движок для создания браузерных и кроссплатформенных игр.</div>
         <div style="font-size:11px;color:var(--accent);margin-top:4px;font-family:var(--font-mono);">Лицензия: MIT (открытый исходный код)</div>
       </div>

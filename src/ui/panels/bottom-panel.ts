@@ -1,5 +1,7 @@
+import { t } from '../../core/i18n';
 import { icons } from '../../core/icons';
 import { mascot } from '../../core/mascot';
+import { loadSettings } from '../../core/settings';
 import type { BottomTab, LogEntry } from '../../core/types';
 
 export function renderBottomPanel(): {
@@ -18,10 +20,11 @@ export function renderBottomPanel(): {
   const tabs = document.createElement('div');
   tabs.className = 'tab-bar';
 
+  const lang = loadSettings().language;
   const tabDefs: Array<{ id: BottomTab; label: string }> = [
-    { id: 'console', label: 'Консоль' },
-    { id: 'output', label: 'Вывод' },
-    { id: 'debug', label: 'Отладка' },
+    { id: 'console', label: t(lang, 'panelConsole') },
+    { id: 'output', label: t(lang, 'panelOutput') },
+    { id: 'debug', label: t(lang, 'panelDebug') },
   ];
 
   const tabBtns = new Map<BottomTab, HTMLButtonElement>();
@@ -62,7 +65,7 @@ export function renderBottomPanel(): {
     if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'log-line';
-      empty.textContent = 'Сообщений пока нет.';
+      empty.textContent = t(loadSettings().language, 'consoleEmpty');
       output.appendChild(empty);
       return;
     }

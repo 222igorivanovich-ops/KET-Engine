@@ -1,5 +1,6 @@
 import { downloadProjectBackup } from '../../core/backup';
 import { exportProjectToHtml } from '../../core/export-html';
+import { t } from '../../core/i18n';
 import { syncProjectToDisk } from '../../core/native-bridge';
 import { createNode } from '../../core/node-catalog';
 import { GameRuntime } from '../../core/runtime';
@@ -624,12 +625,13 @@ export function renderEditor(
 
   const mobileSwitcher = document.createElement('nav');
   mobileSwitcher.className = 'mobile-panel-switcher';
+  const mobileLang = loadSettings().language;
   const mobileDefs: Array<{ id: MobilePane; label: string }> = [
-    { id: 'viewport', label: 'Сцена' },
-    { id: 'hierarchy', label: 'Узлы' },
-    { id: 'filesystem', label: 'Файлы' },
-    { id: 'inspector', label: 'Свойства' },
-    { id: 'console', label: 'Консоль' },
+    { id: 'viewport', label: t(mobileLang, 'mobScene') },
+    { id: 'hierarchy', label: t(mobileLang, 'mobNodes') },
+    { id: 'filesystem', label: t(mobileLang, 'mobFiles') },
+    { id: 'inspector', label: t(mobileLang, 'mobProps') },
+    { id: 'console', label: t(mobileLang, 'mobConsole') },
   ];
   const mobileBtns = new Map<MobilePane, HTMLButtonElement>();
   const updateMobileBtns = () => {
@@ -651,8 +653,8 @@ export function renderEditor(
 
   const statusbar = document.createElement('footer');
   statusbar.className = 'statusbar';
-  const modeLabel = project.mode === 'visual' ? 'Визуальная логика' : 'Редактор кода';
-  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v1.0.1</span><span>Режим: ${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
+  const modeLabel = project.mode === 'visual' ? t(mobileLang, 'modeVisual') : t(mobileLang, 'modeCode');
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v1.0.2</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
 
   shell.append(topbar.element, main, mobileSwitcher, statusbar);
   container.innerHTML = '';

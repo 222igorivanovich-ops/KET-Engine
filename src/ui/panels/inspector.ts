@@ -1,4 +1,6 @@
+import { t } from '../../core/i18n';
 import { icons } from '../../core/icons';
+import { loadSettings } from '../../core/settings';
 import type { SceneNode, VfsEntry } from '../../core/types';
 
 export interface InspectorOptions {
@@ -16,7 +18,7 @@ export function renderInspector(options: InspectorOptions): {
 
   const header = document.createElement('div');
   header.className = 'panel-header';
-  header.textContent = 'Инспектор';
+  header.textContent = t(loadSettings().language, 'panelInspector');
 
   const body = document.createElement('div');
   body.className = 'panel-body';
@@ -95,7 +97,7 @@ export function renderInspector(options: InspectorOptions): {
     if (!node) {
       const empty = document.createElement('div');
       empty.className = 'inspector-empty';
-      empty.textContent = 'Выберите узел в иерархии или на сцене.';
+      empty.textContent = t(loadSettings().language, 'inspectorEmpty');
       body.appendChild(empty);
       return;
     }
