@@ -48,6 +48,15 @@ export function showDocsModal(): void {
       <div style="font-weight:600;color:var(--text-primary);margin-bottom:4px;">5. Экспорт и резервные копии</div>
       <div style="font-size:12px;color:var(--text-secondary);">В меню <b>Проект → Экспорт в HTML5</b> игра сохраняется в один автономный <code>.html</code> файл. Там же можно сохранить полную резервную копию проекта (<code>.ketbak.json</code>).</div>
     </div>
+    <div>
+      <div style="font-weight:600;color:var(--text-primary);margin-bottom:4px;">6. Как собрать игру для Android (APK / Google Play AAB)</div>
+      <div style="font-size:12px;color:var(--text-secondary);line-height:1.55;">
+        1. Выполните <b>Проект → Экспорт в HTML5 (.html)</b>.<br/>
+        2. Выполните <b>Проект → Android APK / AAB (WebView)</b> — скачается пакет с готовым Gradle/AndroidX-проектом (<code>targetSdk 36</code>).<br/>
+        3. Поместите экспортированный HTML-файл в <code>app/src/main/assets/index.html</code>.<br/>
+        4. Откройте проект в <b>Android Studio</b> и выполните: <code>./gradlew assembleDebug</code> (для APK) или <code>./gradlew bundleRelease</code> (для Google Play AAB).
+      </div>
+    </div>
   `;
 
   const footer = document.createElement('div');

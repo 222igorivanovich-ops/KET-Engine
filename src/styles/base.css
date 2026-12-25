@@ -412,3 +412,28 @@ button:disabled {
   font-size: var(--font-size-xs);
   padding: 0 6px;
 }
+
+/* Всплывающее уведомление (Toast) */
+.ket-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 10px);
+  padding: 9px 16px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  z-index: 1200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.ket-toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

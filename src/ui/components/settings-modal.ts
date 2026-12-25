@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings, updateSettings } from '..
 import type { EngineSettings, ThemePreference, UiMode } from '../../core/types';
 import { showAboutModal } from './about-modal';
 import { showDocsModal } from './docs-modal';
+import { showFeedbackModal } from './feedback-modal';
 
 export interface SettingsModalOptions {
   onChange?: (settings: EngineSettings) => void;
@@ -188,7 +189,12 @@ export function showSettingsModal(options: SettingsModalOptions = {}): void {
   aboutBtn.type = 'button';
   aboutBtn.className = 'btn';
   aboutBtn.addEventListener('click', () => showAboutModal());
-  infoBtns.append(docsBtn, aboutBtn);
+  const feedbackBtn = document.createElement('button');
+  feedbackBtn.type = 'button';
+  feedbackBtn.className = 'btn';
+  feedbackBtn.textContent = 'Отзыв';
+  feedbackBtn.addEventListener('click', () => showFeedbackModal());
+  infoBtns.append(docsBtn, aboutBtn, feedbackBtn);
 
   const sleepImg = document.createElement('img');
   sleepImg.src = mascot.sleep;

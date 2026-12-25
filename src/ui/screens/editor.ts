@@ -2,7 +2,7 @@ import { downloadProjectBackup } from '../../core/backup';
 import { exportAndroidProjectGuide } from '../../core/export-android';
 import { exportProjectToHtml } from '../../core/export-html';
 import { t } from '../../core/i18n';
-import { isNativeDiskAvailable, syncProjectToDisk } from '../../core/native-bridge';
+import { syncProjectToDisk } from '../../core/native-bridge';
 import { createNode } from '../../core/node-catalog';
 import { GameRuntime } from '../../core/runtime';
 import { loadSettings, onSettingsChange } from '../../core/settings';
@@ -28,6 +28,7 @@ import { showAssetPreviewModal } from '../components/asset-preview-modal';
 import { showCreateNodeModal } from '../components/create-node-modal';
 import { showPromptModal } from '../components/modal';
 import { showSettingsModal } from '../components/settings-modal';
+import { showToast } from '../components/toast';
 import { renderBottomPanel } from '../panels/bottom-panel';
 import { renderFileSystem } from '../panels/filesystem';
 import { renderInspector } from '../panels/inspector';
@@ -542,15 +543,18 @@ export function renderEditor(
     onNewScene: createNewSceneDialog,
     onExportHtml() {
       exportProjectToHtml(project, scene, entries);
+      showToast(`Готово! Файл «${project.name}.html» сохранён в Загрузки.`);
       log('output', 'info', `Проект экспортирован в HTML5 (${project.name}.html).`);
     },
     onExportAndroid() {
       exportAndroidProjectGuide(project, scene, entries);
+      showToast('Готово! Пакет Android WebView сохранён в Загрузки.');
       log('output', 'info', `Экспортирован Android WebView-пакет (APK/AAB, targetSdk 36).`);
     },
     onBackupProject() {
       void saveScene(true).then(() => {
         downloadProjectBackup(project, entries);
+        showToast(`Готово! Резервная копия «${project.name}.ketbak.json» сохранена.`);
         log('output', 'info', `Создана резервная копия проекта: ${project.name}.ketbak.json`);
       });
     },
@@ -677,8 +681,7 @@ export function renderEditor(
   const statusbar = document.createElement('footer');
   statusbar.className = 'statusbar';
   const modeLabel = project.mode === 'visual' ? t(mobileLang, 'modeVisual') : t(mobileLang, 'modeCode');
-  const diskStatus = isNativeDiskAvailable() ? 'Linux · Диск + IndexedDB' : 'Web · Сохранение на диск недоступно (IndexedDB)';
-  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.0.1</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>${diskStatus} · PixiJS · MIT</span></div>`;
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.0.2</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
 
   shell.append(topbar.element, main, mobileSwitcher, statusbar);
   container.innerHTML = '';

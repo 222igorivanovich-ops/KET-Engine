@@ -75,8 +75,8 @@
   const toast = document.getElementById("downloadStatus");
   const menuToggle = document.getElementById("menuToggle");
   const mobileNav = document.getElementById("mobileNav");
-  const releaseApi = "https://api.github.com/repos/222igorivanovich-ops/KET-Engine/releases/tags/v2.0.1";
-  const releasePage = "https://github.com/222igorivanovich-ops/KET-Engine/releases/tag/v2.0.1";
+  const releaseApi = "https://api.github.com/repos/222igorivanovich-ops/KET-Engine/releases/tags/v2.0.2";
+  const releasePage = "https://github.com/222igorivanovich-ops/KET-Engine/releases/tag/v2.0.2";
 
   function detectedLanguage() {
     const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
