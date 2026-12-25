@@ -1,30 +1,30 @@
 # KET Engine v1.0 Beta
 
-Лёгкий 2D-движок для создания браузерных и кроссплатформенных игр на базе **TypeScript**, **PixiJS 8 (WebGL)**, **HTML5** и **CSS**, без React и лишних зависимостей.
+A lightweight 2D game engine for building browser and cross-platform games with **TypeScript**, **PixiJS 8 (WebGL)**, **HTML5**, and **CSS** — no React or unnecessary bloat.
 
-## Возможности
-- **Project Manager**: создание (пустой проект или заготовка «Платформер»), выбор папки, поиск, переименование, удаление, импорт и экспорт резервных копий (`.ketbak.json`).
-- **Сцены и вкладки**: несколько открытых сцен (`.ketscene`), автосохранение, иерархия, перепривязка родителя, дублирование (`Ctrl+D`), копирование/вставка (`Ctrl+C / Ctrl+V`), Undo/Redo (`Ctrl+Z / Ctrl+Y`).
-- **Вьюпорт PixiJS**: рендеринг по требованию, кэш текстур, перетаскивание узлов мышью, сетка и привязка, панорамирование и зум.
-- **Системы**:
-  - **TileMap Editor** (кисть, ластик, слои, `TileSet`, текстуры из `res://assets/`, коллизии).
-  - **Physics 2D** (статические и динамические тела, `Box`/`Circle` коллайдеры, гравитация, трение, упругость, триггеры `Area2D`).
-  - **Camera 2D** (несколько камер, плавное следование за узлом, границы, зум).
-  - **Animation** (ключевые кадры, дорожки, `Sprite Animation`, `Animation State Machine`).
-  - **Audio System** (`AudioPlayer`, громкость, повтор, автостарт, вызов из скриптов).
-  - **Visual Logic** и **Code Editor** (JS-скрипты с доступом к `node`, `scene`, `input`, `time`, `audio`, `log`).
-- **Экспорт**: автономный `.html` файл (`Проект → Экспорт в HTML5`).
-- **Настройки**: темы (`Авто / Тёмная / Светлая`), режим интерфейса (`Полный / Упрощённый`), язык (`Русский / English / Українська`), масштаб, сетка, автосохранение.
-- **Linux Desktop**: сборка в один автономный исполняемый файл `KET-Engine` на системном `GTK 3 + WebKit2GTK 4.1` с записью проектов на диск (`~/KET-Projects/`).
+## Features
+- **Project Manager**: create projects (empty project or Platformer template), pick a project folder, search, rename, delete, and import/export full project backups (`.ketbak.json`).
+- **Scenes & Tabs**: multiple open scenes (`.ketscene`), autosave, scene hierarchy, parent reassignment, duplicate (`Ctrl+D`), copy/paste (`Ctrl+C / Ctrl+V`), and Undo/Redo (`Ctrl+Z / Ctrl+Y`).
+- **PixiJS Viewport**: on-demand rendering, texture caching, drag-and-drop node positioning, grid & snap, pan and zoom.
+- **Core Systems**:
+  - **TileMap Editor** (brush, eraser, layers, `TileSet`, textures from `res://assets/`, tile collisions).
+  - **Physics 2D** (static & dynamic bodies, `Box`/`Circle` colliders, gravity, friction, restitution, `Area2D` triggers).
+  - **Camera 2D** (multiple cameras, smooth follow target, camera bounds, zoom).
+  - **Animation** (keyframes, tracks, `Sprite Animation`, `Animation State Machine`).
+  - **Audio System** (`AudioPlayer`, volume, loop, autoplay, script API).
+  - **Visual Logic** and **Code Editor** (JS scripts with access to `node`, `scene`, `input`, `time`, `audio`, `log`).
+- **Export**: standalone single-file `.html` build (`Project → Export to HTML5`).
+- **Settings**: themes (`Auto / Dark / Light`), UI mode (`Full / Simple`), languages (`Русский / English / Українська`), UI scale, grid settings, and autosave.
+- **Linux Desktop**: packages into a single executable `KET-Engine` using system `GTK 3 + WebKit2GTK 4.1`, with native project saving to disk (`~/KET-Projects/`).
 
-## Запуск и сборка
+## Run & Build
 ```bash
 npm install
-npm run dev          # режим разработки
-npm run build        # сборка dist/ + проверка TypeScript
-npm run build:linux  # сборка одного исполняемого файла KET-Engine
+npm run dev          # development server
+npm run build        # TypeScript check + production dist/ build
+npm run build:linux  # single-file Linux executable (KET-Engine)
 ```
 
-## Лицензия
-Распространяется по лицензии **MIT** (см. [LICENSE](LICENSE)).
-Список сторонних открытых компонентов и их лицензий см. в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## License
+Released under the **MIT License** (see [LICENSE](LICENSE)).
+For third-party open-source components and licenses, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
