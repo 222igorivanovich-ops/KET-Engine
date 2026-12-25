@@ -1,0 +1,14 @@
+# Зависимости и сборка
+node_modules/
+dist/
+KET-Engine
+*.log
+
+# Исходники котов с белым фоном (оптимизированные копии уже в src/assets/mascot/)
+cat_*.png
+
+# Локальные временные файлы ОС и редакторов
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

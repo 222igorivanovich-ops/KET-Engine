@@ -1,0 +1,414 @@
+/* Базовые стили и общие контролы */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  color: var(--text-primary);
+  background: var(--bg-root);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+button:active:not(:disabled) {
+  background: var(--bg-active);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn {
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  height: 30px;
+  padding: 0 12px;
+  font-weight: 500;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+
+.btn-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.btn-icon.active {
+  background: var(--bg-selected);
+  color: var(--accent);
+  border-color: rgba(249, 115, 22, 0.35);
+}
+
+.input,
+.select {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--accent);
+}
+
+.input-sm {
+  height: 24px;
+  padding: 0 6px;
+  font-size: var(--font-size-xs);
+}
+
+.icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Тонкие скроллбары */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Модальные окна */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.modal {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 600;
+  font-size: var(--font-size-base);
+}
+
+.modal-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+/* Выпадающее меню */
+.dropdown-menu {
+  position: fixed;
+  min-width: 190px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  padding: 4px;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: ket-fade-in 0.1s ease-out;
+}
+
+.dropdown-item {
+  width: 100%;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--font-size-xs);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+}
+
+.dropdown-item:hover:not(:disabled) {
+  background: var(--bg-selected);
+  color: var(--accent);
+}
+
+.dropdown-item.danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.16);
+  color: var(--danger);
+}
+
+.dropdown-shortcut {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.dropdown-sep {
+  height: 1px;
+  background: var(--border-color);
+  margin: 3px 4px;
+}
+
+/* Настройки */
+.modal-settings {
+  max-width: 460px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  padding: 2px 0;
+}
+
+/* Масштаб интерфейса */
+:root[data-ui-scale="90"] #app {
+  font-size: 12px;
+}
+:root[data-ui-scale="110"] #app {
+  font-size: 14px;
+}
+
+/* Упрощённый режим (минималистичный и понятный для новичков) */
+:root[data-ui-mode="simple"] .topbar-menu-group,
+:root[data-ui-mode="simple"] .panel-bottom,
+:root[data-ui-mode="simple"] .statusbar,
+:root[data-ui-mode="simple"] .panel-filesystem,
+:root[data-ui-mode="simple"] .tree-item-type,
+:root[data-ui-mode="simple"] .inspector-section-title,
+:root[data-ui-mode="simple"] .topbar-sep {
+  display: none !important;
+}
+
+:root[data-ui-mode="simple"] .editor-main {
+  grid-template-columns: 184px 1fr 220px;
+  grid-template-rows: 1fr;
+  grid-template-areas: "left center right";
+  gap: 0;
+}
+
+:root[data-ui-mode="simple"] .panel-left-column {
+  grid-template-rows: 1fr;
+  border-right: 1px solid var(--border-color);
+}
+
+:root[data-ui-mode="simple"] .panel-right {
+  border-left: 1px solid var(--border-color);
+}
+
+:root[data-ui-mode="simple"] .topbar {
+  height: 44px;
+  padding: 0 12px;
+}
+
+:root[data-ui-mode="simple"] .workspace-tab {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+:root[data-ui-mode="simple"] .panel-header {
+  height: 32px;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+:root[data-ui-mode="simple"] .tree-item {
+  height: 30px;
+  font-size: 13px;
+}
+
+:root[data-ui-mode="simple"] .inspector-section {
+  padding: 10px;
+  gap: 8px;
+}
+
+/* Индикатор несохранённых изменений */
+.dirty-dot {
+  color: var(--accent);
+  font-weight: 700;
+  margin-left: 3px;
+}
+
+/* Действия внутри строки дерева */
+.tree-item-actions {
+  display: none;
+  align-items: center;
+  gap: 1px;
+  margin-left: auto;
+}
+
+.tree-item:hover .tree-item-actions,
+.tree-item.selected .tree-item-actions {
+  display: inline-flex;
+}
+
+.tree-item:hover .tree-item-type,
+.tree-item.selected .tree-item-type {
+  display: none;
+}
+
+.tree-item-actions .btn-icon {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
+
+.tree-item-actions .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.tree-item.dimmed {
+  opacity: 0.45;
+}
+
+/* Подсветка перетаскивания файлов */
+.panel-filesystem.drag-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+
+/* Строка ввода в модалке/цвет в инспекторе */
+.inspector-color-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inspector-color {
+  width: 28px;
+  height: 24px;
+  padding: 1px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.inspector-btn-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.inspector-btn-row .btn {
+  flex: 1;
+  height: 26px;
+  font-size: var(--font-size-xs);
+  padding: 0 6px;
+}

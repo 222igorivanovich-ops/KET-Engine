@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""
+Собирает KET Engine в один автономный исполняемый файл для Linux (KET-Engine).
+Вся логика остаётся браузерной (HTML5/CSS/TS/PixiJS), а окно открывается
+через системный GTK3 + WebKit2GTK 4.1 (0 руб., без Electron и Chromium).
+"""
+import base64
+import io
+import os
+import stat
+import tarfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST_DIR = ROOT / "dist"
+OUT_FILE = ROOT / "KET-Engine"
+
+LAUNCHER_TEMPLATE = '''#!/usr/bin/env python3
+import base64
+import http.server
+import io
+import mimetypes
+import os
+import socketserver
+import tarfile
+import threading
+import webbrowser
+from pathlib import Path
+
+APP_NAME = "KET Engine"
+DATA_DIR = Path.home() / ".local" / "share" / "ket-engine" / "webview-data"
+
+ARCHIVE_B64 = """__ARCHIVE_B64__"""
+
+def load_assets():
+    raw = base64.b64decode(ARCHIVE_B64.encode("ascii"))
+    assets = {}
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tf:
+        for member in tf.getmembers():
+            if member.isfile():
+                f = tf.extractfile(member)
+                if f is not None:
+                    name = member.name.lstrip("./")
+                    assets["/" + name] = f.read()
+    return assets
+
+ASSETS = load_assets()
+
+class MemoryHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def do_POST(self):
+        if self.path.split("?", 1)[0] == "/__ket_native__/save_project":
+            import json
+            import re
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                project = payload.get("project") or {}
+                entries = payload.get("entries") or []
+                raw_name = project.get("name") or "project"
+                safe_name = re.sub(r"[^\\wа-яА-ЯёЁ\\- ]+", "_", raw_name).strip() or "project"
+                folder_hint = project.get("projectFolder") or ""
+                if folder_hint.startswith("~/"):
+                    base_dir = Path.home() / folder_hint[2:]
+                else:
+                    base_dir = Path.home() / "KET-Projects" / safe_name
+                base_dir.mkdir(parents=True, exist_ok=True)
+                for entry in entries:
+                    rel = (entry.get("path") or "").replace("res://", "").lstrip("/")
+                    if not rel or ".." in rel:
+                        continue
+                    target = base_dir / rel
+                    if entry.get("kind") == "folder":
+                        target.mkdir(parents=True, exist_ok=True)
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        content = entry.get("content") or ""
+                        if isinstance(content, str) and not content.startswith("data:"):
+                            target.write_text(content, encoding="utf-8")
+                resp = json.dumps({"ok": True, "path": str(base_dir)}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            except Exception as exc:
+                resp = json.dumps({"ok": False, "error": str(exc)}).encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+            return
+        self.send_response(404)
+        self.end_headers()
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0].split("#", 1)[0]
+        if path == "/" or path == "":
+            path = "/index.html"
+        data = ASSETS.get(path)
+        if data is None:
+            data = ASSETS.get("/index.html")
+            path = "/index.html"
+        if data is None:
+            self.send_response(404)
+            self.end_headers()
+            return
+        mime, _ = mimetypes.guess_type(path)
+        if path.endswith(".js") or path.endswith(".mjs"):
+            mime = "application/javascript; charset=utf-8"
+        elif path.endswith(".css"):
+            mime = "text/css; charset=utf-8"
+        elif path.endswith(".html"):
+            mime = "text/html; charset=utf-8"
+        elif path.endswith(".svg"):
+            mime = "image/svg+xml"
+        self.send_response(200)
+        self.send_header("Content-Type", mime or "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+class ReusableServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+def start_server():
+    # Фиксированный порт нужен, чтобы localStorage и IndexedDB сохранялись между запусками
+    try:
+        server = ReusableServer(("127.0.0.1", 41753), MemoryHandler)
+    except OSError:
+        server = ReusableServer(("127.0.0.1", 0), MemoryHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, port
+
+def run_gtk(url):
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import Gtk, WebKit2, GdkPixbuf
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    manager = WebKit2.WebsiteDataManager(
+        base_data_directory=str(DATA_DIR),
+        base_cache_directory=str(DATA_DIR / "cache"),
+    )
+    context = WebKit2.WebContext.new_with_website_data_manager(manager)
+    webview = WebKit2.WebView.new_with_context(context)
+
+    settings = webview.get_settings()
+    settings.set_enable_webgl(True)
+    settings.set_enable_javascript(True)
+    settings.set_enable_html5_local_storage(True)
+    settings.set_enable_developer_extras(True)
+    settings.set_javascript_can_access_clipboard(True)
+    try:
+        settings.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
+    except Exception:
+        pass
+
+    # Диалог выбора файлов для импорта ресурсов и загрузки проектов
+    def on_run_file_chooser(wv, request):
+        dialog = Gtk.FileChooserDialog(
+            title="Выбор файлов",
+            parent=window,
+            action=Gtk.FileChooserAction.OPEN,
+        )
+        dialog.add_buttons(
+            Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
+            Gtk.STOCK_OPEN, Gtk.ResponseType.OK,
+        )
+        dialog.set_select_multiple(request.get_select_multiple())
+        response = dialog.run()
+        if response == Gtk.ResponseType.OK:
+            request.select_files(dialog.get_filenames())
+        else:
+            request.cancel()
+        dialog.destroy()
+        return True
+
+    webview.connect("run-file-chooser", on_run_file_chooser)
+
+    window = Gtk.Window(title=APP_NAME)
+    window.set_default_size(1280, 800)
+    window.set_position(Gtk.WindowPosition.CENTER)
+
+    icon_data = ASSETS.get("/icon.svg")
+    if icon_data:
+        try:
+            loader = GdkPixbuf.PixbufLoader.new_with_type("svg")
+            loader.write(icon_data)
+            loader.close()
+            window.set_icon(loader.get_pixbuf())
+        except Exception:
+            pass
+
+    window.add(webview)
+    window.connect("destroy", Gtk.main_quit)
+    webview.load_uri(url)
+    window.show_all()
+    Gtk.main()
+
+def main():
+    server, port = start_server()
+    url = f"http://127.0.0.1:{port}/index.html"
+    try:
+        run_gtk(url)
+    except Exception:
+        webbrowser.open(url)
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            pass
+    finally:
+        server.shutdown()
+
+if __name__ == "__main__":
+    main()
+'''
+
+def main():
+    if not DIST_DIR.exists():
+        raise SystemExit("Папка dist/ не найдена. Сначала выполните npm run build.")
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=9) as tf:
+        for file_path in sorted(DIST_DIR.rglob("*")):
+            if file_path.is_file():
+                rel = file_path.relative_to(DIST_DIR)
+                tf.add(file_path, arcname=str(rel))
+        icon_path = ROOT / "desktop" / "ket-engine.svg"
+        if icon_path.exists():
+            tf.add(icon_path, arcname="icon.svg")
+
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    # Перенос строк по 76 символов для аккуратного файла
+    wrapped = "\n".join(b64[i:i+76] for i in range(0, len(b64), 76))
+    script = LAUNCHER_TEMPLATE.replace("__ARCHIVE_B64__", wrapped)
+
+    OUT_FILE.write_text(script, encoding="utf-8")
+    mode = OUT_FILE.stat().st_mode
+    OUT_FILE.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+    size_kb = OUT_FILE.stat().st_size / 1024
+    print(f"Готово: {OUT_FILE} ({size_kb:.1f} КБ)")
+
+if __name__ == "__main__":
+    main()

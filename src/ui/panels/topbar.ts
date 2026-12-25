@@ -1,0 +1,250 @@
+import { icons } from '../../core/icons';
+import type { EditorTool, PlayState, WorkspaceMode } from '../../core/types';
+import { showDocsModal } from '../components/docs-modal';
+import { openDropdown } from '../components/dropdown';
+
+export interface TopbarOptions {
+  projectName: string;
+  sceneName: string;
+  dirty: boolean;
+  activeWorkspace: WorkspaceMode;
+  activeTool: EditorTool;
+  playState: PlayState;
+  onBackToProjects: () => void;
+  onSaveScene: () => void;
+  onNewScene: () => void;
+  onExportHtml: () => void;
+  onBackupProject: () => void;
+  onOpenSettings: () => void;
+  onAddNode: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onDuplicateNode: () => void;
+  onDeleteNode: () => void;
+  onWorkspaceChange: (workspace: WorkspaceMode) => void;
+  onToolChange: (tool: EditorTool) => void;
+  onPlayStateChange: (state: PlayState) => void;
+}
+
+const WORKSPACES: Array<{ id: WorkspaceMode; label: string }> = [
+  { id: 'scene', label: 'Сцена' },
+  { id: 'tilemap', label: 'TileMap' },
+  { id: 'visual', label: 'Логика' },
+  { id: 'code', label: 'Код' },
+  { id: 'animation', label: 'Анимация' },
+];
+
+export function renderTopbar(options: TopbarOptions): {
+  element: HTMLElement;
+  setActiveWorkspace: (ws: WorkspaceMode) => void;
+  setPlayState: (state: PlayState) => void;
+  setSceneLabel: (name: string, dirty: boolean) => void;
+} {
+  const bar = document.createElement('header');
+  bar.className = 'topbar';
+
+  const left = document.createElement('div');
+  left.className = 'topbar-group';
+
+  const backBtn = document.createElement('button');
+  backBtn.className = 'btn-icon';
+  backBtn.type = 'button';
+  backBtn.title = 'К менеджеру проектов';
+  backBtn.innerHTML = icons.back;
+  backBtn.addEventListener('click', options.onBackToProjects);
+
+  const brand = document.createElement('div');
+  brand.className = 'topbar-brand';
+  const sceneSpan = document.createElement('span');
+  const setSceneLabel = (name: string, dirty: boolean) => {
+    sceneSpan.innerHTML = `${options.projectName} · ${name}${dirty ? '<span class="dirty-dot">*</span>' : ''}`;
+  };
+  setSceneLabel(options.sceneName, options.dirty);
+  brand.appendChild(sceneSpan);
+
+  // Реальные выпадающие меню
+  const menuGroup = document.createElement('div');
+  menuGroup.className = 'topbar-group topbar-menu-group';
+
+  const fileBtn = document.createElement('button');
+  fileBtn.className = 'topbar-menu-btn';
+  fileBtn.type = 'button';
+  fileBtn.textContent = 'Файл';
+  fileBtn.addEventListener('click', () => {
+    openDropdown(fileBtn, [
+      { label: 'Новая сцена', onClick: options.onNewScene },
+      { label: 'Сохранить сцену', shortcut: 'Ctrl+S', onClick: options.onSaveScene },
+      { separator: true },
+      { label: 'Настройки движка', onClick: options.onOpenSettings },
+      { separator: true },
+      { label: 'К проектам', onClick: options.onBackToProjects },
+    ]);
+  });
+
+  const editBtn = document.createElement('button');
+  editBtn.className = 'topbar-menu-btn';
+  editBtn.type = 'button';
+  editBtn.textContent = 'Правка';
+  editBtn.addEventListener('click', () => {
+    openDropdown(editBtn, [
+      { label: 'Отменить', shortcut: 'Ctrl+Z', onClick: options.onUndo },
+      { label: 'Повторить', shortcut: 'Ctrl+Y', onClick: options.onRedo },
+      { separator: true },
+      { label: 'Дублировать узел', shortcut: 'Ctrl+D', onClick: options.onDuplicateNode },
+      { label: 'Удалить узел', shortcut: 'Del', danger: true, onClick: options.onDeleteNode },
+    ]);
+  });
+
+  const sceneBtn = document.createElement('button');
+  sceneBtn.className = 'topbar-menu-btn';
+  sceneBtn.type = 'button';
+  sceneBtn.textContent = 'Сцена';
+  sceneBtn.addEventListener('click', () => {
+    openDropdown(sceneBtn, [
+      { label: 'Добавить узел...', onClick: options.onAddNode },
+      { label: 'Новая сцена', onClick: options.onNewScene },
+      { label: 'Сохранить сцену', shortcut: 'Ctrl+S', onClick: options.onSaveScene },
+    ]);
+  });
+
+  const projectBtn = document.createElement('button');
+  projectBtn.className = 'topbar-menu-btn';
+  projectBtn.type = 'button';
+  projectBtn.textContent = 'Проект';
+  projectBtn.addEventListener('click', () => {
+    openDropdown(projectBtn, [
+      { label: 'Запустить игру', shortcut: 'F5', onClick: () => options.onPlayStateChange('playing') },
+      { separator: true },
+      { label: 'Экспорт в HTML5 (.html)', onClick: options.onExportHtml },
+      { label: 'Резервная копия (.ketbak.json)', onClick: options.onBackupProject },
+      { separator: true },
+      { label: 'Настройки движка', onClick: options.onOpenSettings },
+    ]);
+  });
+
+  menuGroup.append(fileBtn, editBtn, sceneBtn, projectBtn);
+
+  const sep1 = document.createElement('div');
+  sep1.className = 'topbar-sep topbar-menu-group';
+
+  const toolBtns: Record<string, HTMLButtonElement> = {};
+  const tools: Array<{ id: EditorTool; title: string; icon: string }> = [
+    { id: 'select', title: 'Выбор (Q)', icon: icons.select },
+    { id: 'move', title: 'Перемещение (W)', icon: icons.move },
+    { id: 'rotate', title: 'Поворот (E)', icon: icons.rotate },
+    { id: 'scale', title: 'Масштаб (R)', icon: icons.scale },
+  ];
+  for (const tool of tools) {
+    const btn = document.createElement('button');
+    btn.className = tool.id === options.activeTool ? 'btn-icon active' : 'btn-icon';
+    btn.type = 'button';
+    btn.title = tool.title;
+    btn.innerHTML = tool.icon;
+    btn.addEventListener('click', () => {
+      Object.values(toolBtns).forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      options.onToolChange(tool.id);
+    });
+    toolBtns[tool.id] = btn;
+  }
+
+  left.append(backBtn, brand, menuGroup, sep1, ...Object.values(toolBtns));
+
+  // Центр: рабочие области
+  const center = document.createElement('div');
+  center.className = 'workspace-tabs';
+  const wsBtns = new Map<WorkspaceMode, HTMLButtonElement>();
+  for (const ws of WORKSPACES) {
+    const btn = document.createElement('button');
+    btn.className = ws.id === options.activeWorkspace ? 'workspace-tab active' : 'workspace-tab';
+    btn.type = 'button';
+    btn.textContent = ws.label;
+    btn.addEventListener('click', () => options.onWorkspaceChange(ws.id));
+    wsBtns.set(ws.id, btn);
+    center.appendChild(btn);
+  }
+
+  // Право: Save + Play/Pause/Stop + Settings
+  const right = document.createElement('div');
+  right.className = 'topbar-group';
+
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'btn-icon';
+  saveBtn.type = 'button';
+  saveBtn.title = 'Сохранить сцену (Ctrl+S)';
+  saveBtn.innerHTML = icons.save;
+  saveBtn.addEventListener('click', options.onSaveScene);
+
+  const playControls = document.createElement('div');
+  playControls.className = 'play-controls';
+
+  const playBtn = document.createElement('button');
+  playBtn.className = 'btn-icon btn-play';
+  playBtn.type = 'button';
+  playBtn.title = 'Запустить игру (F5)';
+  playBtn.innerHTML = icons.play;
+
+  const pauseBtn = document.createElement('button');
+  pauseBtn.className = 'btn-icon';
+  pauseBtn.type = 'button';
+  pauseBtn.title = 'Пауза';
+  pauseBtn.innerHTML = icons.pause;
+
+  const stopBtn = document.createElement('button');
+  stopBtn.className = 'btn-icon';
+  stopBtn.type = 'button';
+  stopBtn.title = 'Остановить';
+  stopBtn.innerHTML = icons.stop;
+
+  const syncPlayButtons = (state: PlayState) => {
+    playBtn.classList.toggle('active', state === 'playing');
+    pauseBtn.classList.toggle('active', state === 'paused');
+    pauseBtn.disabled = state === 'stopped';
+    stopBtn.disabled = state === 'stopped';
+  };
+  syncPlayButtons(options.playState);
+
+  playBtn.addEventListener('click', () => {
+    playBtn.blur();
+    options.onPlayStateChange('playing');
+  });
+  pauseBtn.addEventListener('click', () => {
+    pauseBtn.blur();
+    options.onPlayStateChange(pauseBtn.classList.contains('active') ? 'playing' : 'paused');
+  });
+  stopBtn.addEventListener('click', () => {
+    stopBtn.blur();
+    options.onPlayStateChange('stopped');
+  });
+
+  playControls.append(playBtn, pauseBtn, stopBtn);
+
+  const settingsBtn = document.createElement('button');
+  settingsBtn.className = 'btn-icon';
+  settingsBtn.type = 'button';
+  settingsBtn.title = 'Настройки движка';
+  settingsBtn.innerHTML = icons.settings;
+  settingsBtn.addEventListener('click', options.onOpenSettings);
+
+  const helpBtn = document.createElement('button');
+  helpBtn.className = 'btn-icon';
+  helpBtn.type = 'button';
+  helpBtn.title = 'Подсказки и горячие клавиши';
+  helpBtn.style.cssText = 'font-weight:700;font-size:13px;';
+  helpBtn.textContent = '?';
+  helpBtn.addEventListener('click', () => {
+    showDocsModal();
+  });
+
+  right.append(saveBtn, playControls, helpBtn, settingsBtn);
+  bar.append(left, center, right);
+
+  return {
+    element: bar,
+    setActiveWorkspace(ws: WorkspaceMode) {
+      wsBtns.forEach((btn, id) => btn.classList.toggle('active', id === ws));
+    },
+    setPlayState: syncPlayButtons,
+    setSceneLabel,
+  };
+}

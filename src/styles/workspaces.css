@@ -1,0 +1,796 @@
+/* Плавные, ненавязчивые анимации интерфейса */
+@keyframes ket-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ket-modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ket-ws-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-animate-in {
+  animation: ket-fade-in 0.14s ease-out;
+}
+
+.modal-animate-in .modal {
+  animation: ket-modal-pop 0.16s ease-out;
+}
+
+.ws-animate-in {
+  animation: ket-ws-in 0.16s ease-out;
+}
+
+/* ============================================================================
+   Окно создания узла (стиль Godot)
+   ============================================================================ */
+.modal-node-picker {
+  max-width: 480px;
+}
+
+.node-picker-list {
+  height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.node-picker-category {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-muted);
+  padding: 6px 8px 3px;
+}
+
+.node-picker-item {
+  width: 100%;
+  justify-content: flex-start;
+  height: 28px;
+  padding: 0 10px;
+  gap: 8px;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+}
+
+.node-picker-item:hover {
+  background: var(--bg-hover);
+}
+
+.node-picker-item.selected {
+  background: var(--bg-selected);
+  color: var(--accent);
+}
+
+.node-picker-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.node-picker-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.node-picker-desc-title {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.node-picker-empty {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+/* ============================================================================
+   Оверлей рабочих областей
+   ============================================================================ */
+.workspace-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-viewport);
+  overflow: hidden;
+}
+
+.ws-view {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ws-toolbar {
+  height: 30px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.ws-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ws-toolbar-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-primary);
+}
+
+.ws-toolbar-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Визуальная логика */
+.vl-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 180px 1fr;
+}
+
+.vl-palette {
+  border-right: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vl-palette-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vl-palette-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.vl-palette-item {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.vl-palette-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.vl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vl-dot-event {
+  background: #f97316;
+}
+
+.vl-dot-action {
+  background: #3b82f6;
+}
+
+.vl-dot-logic {
+  background: #a855f7;
+}
+
+.vl-canvas {
+  position: relative;
+  overflow: auto;
+  background-color: var(--bg-viewport);
+  background-image:
+    linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.vl-wires {
+  position: absolute;
+  inset: 0;
+  width: 800px;
+  height: 420px;
+  pointer-events: none;
+}
+
+.vl-wires path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 0.85;
+}
+
+.vl-node {
+  position: absolute;
+  width: 175px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+}
+
+.vl-node.selected {
+  border-color: var(--accent);
+}
+
+.vl-node-header {
+  padding: 5px 8px;
+  font-weight: 600;
+  color: #ffffff;
+  font-size: 11px;
+}
+
+.vl-hdr-event {
+  background: #c2410c;
+}
+
+.vl-hdr-action {
+  background: #1d4ed8;
+}
+
+.vl-hdr-logic {
+  background: #7e22ce;
+}
+
+.vl-node-body {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.vl-pin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.vl-pin-out {
+  justify-content: flex-end;
+}
+
+.vl-pin i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: inline-block;
+}
+
+.vl-pin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.vl-val {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  padding: 1px 5px;
+}
+
+/* Редактор кода */
+.ws-code-tab {
+  height: 24px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+}
+
+.ws-code-tab.active {
+  background: var(--bg-panel);
+  color: var(--accent);
+  border: 1px solid var(--border-color);
+}
+
+.code-surface {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg-input);
+  padding: 10px 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.code-line {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  padding: 0 12px 0 0;
+}
+
+.code-line:hover {
+  background: var(--bg-hover);
+}
+
+.code-ln {
+  text-align: right;
+  padding-right: 12px;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.code-text {
+  white-space: pre;
+  color: var(--text-primary);
+}
+
+.tok-kw {
+  color: #f97316;
+}
+
+.tok-type {
+  color: #38bdf8;
+}
+
+.tok-fn {
+  color: #eab308;
+}
+
+.tok-str {
+  color: #4ade80;
+}
+
+.tok-num {
+  color: #c084fc;
+}
+
+.tok-prop {
+  color: var(--text-secondary);
+}
+
+/* Анимация (таймлайн) */
+.anim-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+}
+
+.anim-ruler-row,
+.anim-row {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.anim-ruler-row {
+  height: 26px;
+  background: var(--bg-header);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.anim-track-name {
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--border-color);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.anim-ruler-corner {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+.anim-ruler {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.anim-tracks {
+  position: relative;
+  flex: 1;
+}
+
+.anim-row {
+  height: 30px;
+}
+
+.anim-track-lane {
+  position: relative;
+  background-image: linear-gradient(to right, var(--grid-minor) 1px, transparent 1px);
+  background-size: 10% 100%;
+}
+
+.anim-key {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 1px;
+}
+
+.anim-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Вкладка «Игра» */
+.game-preview-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.game-preview-frame {
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
+.game-preview-badge {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+/* Упрощение для телефонов */
+@media (max-width: 720px) {
+  .vl-body {
+    grid-template-columns: 1fr;
+  }
+  .vl-palette {
+    display: none;
+  }
+  .anim-ruler-row,
+  .anim-row {
+    grid-template-columns: 120px 1fr;
+  }
+  .anim-playhead {
+    left: calc(120px + (100% - 120px) * 0.34) !important;
+  }
+  .workspace-tabs {
+    overflow-x: auto;
+  }
+}
+
+/* Интерактивные редакторы: Код / Визуальная логика / Анимация */
+.code-editor-shell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 170px 1fr;
+}
+
+.code-file-list {
+  border-right: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  padding: 6px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.code-file-item {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-file-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.code-file-item.active {
+  background: var(--bg-selected);
+  color: var(--accent);
+}
+
+.code-input-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  background: var(--bg-input);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.code-gutter {
+  padding: 10px 8px 10px 6px;
+  min-width: 40px;
+  text-align: right;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-color);
+  user-select: none;
+  flex-shrink: 0;
+  white-space: pre;
+}
+
+.code-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  padding: 10px 12px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+
+.code-error-bar {
+  padding: 4px 10px;
+  background: rgba(220, 38, 38, 0.14);
+  border-top: 1px solid var(--danger);
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* Визуальная логика (интерактивная) */
+.vl-node {
+  cursor: grab;
+  user-select: none;
+}
+
+.vl-node:active {
+  cursor: grabbing;
+}
+
+.vl-node-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.vl-node-del {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.78);
+  padding: 0 2px;
+  height: 16px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.vl-node-del:hover {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.vl-pin {
+  cursor: pointer;
+}
+
+.vl-pin i.linking {
+  background: #ffffff;
+  outline: 2px solid var(--accent);
+}
+
+.vl-param-input {
+  width: 92px;
+  height: 20px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.vl-param-input:focus {
+  border-color: var(--accent);
+}
+
+/* Анимация (интерактивная) */
+.anim-ruler {
+  cursor: pointer;
+  position: relative;
+}
+
+.anim-key {
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.anim-key:hover,
+.anim-key.selected {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.25);
+  outline: 1px solid #fff;
+}
+
+.anim-toolbar-input {
+  width: 54px;
+  height: 22px;
+  padding: 0 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  color: var(--text-primary);
+}
+
+.anim-select {
+  height: 22px;
+  padding: 0 4px;
+  font-size: 11px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  color: var(--text-primary);
+}
+
+.game-canvas-host {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #16161a;
+}
+
+.game-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.game-hud-bar {
+  height: 28px;
+  padding: 0 10px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+/* Упрощение редакторов на телефоне */
+@media (max-width: 720px) {
+  .code-editor-shell {
+    grid-template-columns: 1fr;
+  }
+  .code-file-list {
+    display: none;
+  }
+}

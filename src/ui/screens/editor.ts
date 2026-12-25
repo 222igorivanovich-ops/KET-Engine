@@ -1,0 +1,682 @@
+import { downloadProjectBackup } from '../../core/backup';
+import { exportProjectToHtml } from '../../core/export-html';
+import { syncProjectToDisk } from '../../core/native-bridge';
+import { createNode } from '../../core/node-catalog';
+import { GameRuntime } from '../../core/runtime';
+import { loadSettings, onSettingsChange } from '../../core/settings';
+import { SceneHistory } from '../../core/systems/history';
+import {
+  createEmptyScene,
+  ensureProjectWorkspace,
+  parseSceneJson,
+  updateProjectRecord,
+} from '../../core/storage';
+import type {
+  EditorTool,
+  EngineSettings,
+  MobilePane,
+  PlayState,
+  ProjectRecord,
+  SceneData,
+  VfsEntry,
+  WorkspaceMode,
+} from '../../core/types';
+import { getEntry, listEntries, putEntry } from '../../core/vfs';
+import { showCreateNodeModal } from '../components/create-node-modal';
+import { showPromptModal } from '../components/modal';
+import { showSettingsModal } from '../components/settings-modal';
+import { renderBottomPanel } from '../panels/bottom-panel';
+import { renderFileSystem } from '../panels/filesystem';
+import { renderInspector } from '../panels/inspector';
+import { renderSceneHierarchy } from '../panels/scene-hierarchy';
+import { renderSceneView } from '../panels/scene-view';
+import { renderTopbar } from '../panels/topbar';
+import { renderAnimationWorkspace } from '../workspaces/animation-editor';
+import { renderCodeEditorWorkspace } from '../workspaces/code-editor';
+import { renderTileMapWorkspace } from '../workspaces/tilemap-editor';
+import { renderVisualLogicWorkspace } from '../workspaces/visual-logic';
+
+export interface EditorCallbacks {
+  onBackToProjects: () => void;
+}
+
+export function renderEditor(
+  container: HTMLElement,
+  initialProject: ProjectRecord,
+  callbacks: EditorCallbacks,
+): () => void {
+  const project: ProjectRecord = { ...initialProject };
+  let settings: EngineSettings = loadSettings();
+  let entries: VfsEntry[] = [];
+  let openScenePaths: string[] = [];
+  let scene: SceneData = createEmptyScene('MainScene', project.activeScenePath);
+  let sceneLoaded = false;
+  let selectedNodeId: string | null = null;
+  let activeWorkspace: WorkspaceMode = 'scene';
+  let activeTool: EditorTool = 'select';
+  let playState: PlayState = 'stopped';
+  let mobilePane: MobilePane = 'viewport';
+  let dirty = false;
+  let autosaveTimer: number | null = null;
+  let runtime: GameRuntime | null = null;
+  let activeWorkspaceCleanup: (() => void) | null = null;
+  let activeScriptPath: string | null = null;
+  let activeLogicPath: string | null = null;
+  let activeAnimPath: string | null = null;
+  let clipboardNode: ReturnType<typeof createNode> | null = null;
+  const history = new SceneHistory();
+
+  const recordHistory = () => {
+    history.push(scene);
+  };
+
+  const applyRestoredScene = (restored: SceneData, label: string) => {
+    scene = restored;
+    if (selectedNodeId && !scene.nodes.some((n) => n.id === selectedNodeId)) {
+      selectedNodeId = scene.nodes[0]?.id ?? null;
+    }
+    refreshSceneOnly();
+    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries);
+    setDirty(true);
+    log('debug', 'info', label);
+  };
+
+  const performUndo = () => {
+    const prev = history.undo(scene);
+    if (!prev) return;
+    applyRestoredScene(prev, 'Отмена действия (Undo).');
+  };
+
+  const performRedo = () => {
+    const next = history.redo(scene);
+    if (!next) return;
+    applyRestoredScene(next, 'Повтор действия (Redo).');
+  };
+
+  const shell = document.createElement('div');
+  shell.className = 'editor-shell';
+
+  const bottomPanel = renderBottomPanel();
+  const log = (channel: 'console' | 'output' | 'debug', level: 'info' | 'warn' | 'error', msg: string) => {
+    bottomPanel.addLog(channel, level, msg);
+  };
+
+  const syncSceneTabs = () => {
+    const tabs = openScenePaths.map((path) => {
+      const entry = entries.find((e) => e.path === path);
+      const rawName = path === scene.path ? scene.name : (entry?.name.replace(/\.ketscene$/i, '') ?? path);
+      return {
+        path,
+        name: rawName,
+        dirty: path === scene.path && dirty,
+      };
+    });
+    sceneView.setSceneTabs(tabs, scene.path);
+  };
+
+  const setDirty = (value: boolean) => {
+    dirty = value;
+    topbar.setSceneLabel(scene.name, dirty);
+    syncSceneTabs();
+    if (dirty && settings.autosave) {
+      if (autosaveTimer !== null) window.clearTimeout(autosaveTimer);
+      autosaveTimer = window.setTimeout(() => {
+        void saveScene(true);
+      }, 450);
+    }
+  };
+
+  const saveScene = async (silent = false) => {
+    if (!sceneLoaded) return;
+    await putEntry(project.id, scene.path, 'scene', JSON.stringify(scene, null, 2));
+    updateProjectRecord(project.id, { activeScenePath: scene.path });
+    dirty = false;
+    topbar.setSceneLabel(scene.name, false);
+    syncSceneTabs();
+    if (!silent) {
+      log('output', 'info', `Сцена сохранена: ${scene.path}`);
+    }
+    await reloadEntries();
+    void syncProjectToDisk(project, entries);
+  };
+
+  const reloadEntries = async () => {
+    entries = await listEntries(project.id);
+    fileSystem.update(entries);
+    if (openScenePaths.length === 0) {
+      openScenePaths = entries.filter((e) => e.kind === 'scene').map((e) => e.path);
+    }
+    if (!openScenePaths.includes(scene.path)) {
+      openScenePaths.push(scene.path);
+    }
+    syncSceneTabs();
+    const sel = scene.nodes.find((n) => n.id === selectedNodeId) ?? null;
+    inspector.update(sel, entries, scene.nodes);
+  };
+
+  const loadSceneFromVfs = async (path: string) => {
+    if (dirty && path !== scene.path) {
+      await putEntry(project.id, scene.path, 'scene', JSON.stringify(scene, null, 2));
+    }
+    const entry = await getEntry(project.id, path);
+    scene = parseSceneJson(entry?.content, path);
+    project.activeScenePath = path;
+    if (!openScenePaths.includes(path)) {
+      openScenePaths.push(path);
+    }
+    updateProjectRecord(project.id, { activeScenePath: path });
+    selectedNodeId = scene.nodes[3]?.id ?? scene.nodes[1]?.id ?? scene.nodes[0]?.id ?? null;
+    dirty = false;
+    topbar.setSceneLabel(scene.name, false);
+    syncSceneTabs();
+    hierarchy.update(scene.nodes, selectedNodeId);
+    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries);
+    await sceneView.refreshScene(scene, selectedNodeId, entries);
+  };
+
+  const refreshSceneOnly = () => {
+    hierarchy.update(scene.nodes, selectedNodeId);
+    void sceneView.refreshScene(scene, selectedNodeId, entries);
+  };
+
+  const sceneView = renderSceneView({
+    settings,
+    onSelectNode(nodeId) {
+      selectedNodeId = nodeId;
+      hierarchy.update(scene.nodes, selectedNodeId);
+      inspector.update(scene.nodes.find((n) => n.id === nodeId) ?? null, entries);
+      sceneView.setSelection(nodeId);
+    },
+    onMoveNode(nodeId, x, y) {
+      const target = scene.nodes.find((n) => n.id === nodeId);
+      if (!target) return;
+      recordHistory();
+      target.position.x = x;
+      target.position.y = y;
+      inspector.update(target, entries);
+      setDirty(true);
+    },
+    onViewportTabChange(tab) {
+      if (tab === 'scene') {
+        if (playState !== 'stopped') stopRuntime();
+        activeWorkspace = 'scene';
+        topbar.setActiveWorkspace('scene');
+      } else if (tab === 'game' && playState === 'stopped') {
+        void startRuntime();
+      }
+    },
+    onSelectSceneTab(path) {
+      void loadSceneFromVfs(path).then(() => {
+        switchWorkspace('scene');
+      });
+    },
+    onCloseSceneTab(path) {
+      if (openScenePaths.length <= 1) return;
+      openScenePaths = openScenePaths.filter((p) => p !== path);
+      if (path === scene.path) {
+        void loadSceneFromVfs(openScenePaths[0]);
+      } else {
+        syncSceneTabs();
+      }
+    },
+    onNewSceneTab: () => createNewSceneDialog(),
+  });
+
+  const duplicateSelected = (nodeId?: string) => {
+    const id = nodeId ?? selectedNodeId;
+    const src = scene.nodes.find((n) => n.id === id);
+    if (!src || src.parentId === null) return;
+    recordHistory();
+    const copy = createNode(src.type, `${src.name}_copy`, src.parentId, {
+      position: { x: src.position.x + 24, y: src.position.y + 24 },
+      scale: { ...src.scale },
+      rotation: src.rotation,
+      visible: src.visible,
+      props: { ...src.props },
+    });
+    scene.nodes.push(copy);
+    selectedNodeId = copy.id;
+    refreshSceneOnly();
+    inspector.update(copy, entries);
+    setDirty(true);
+    log('console', 'info', `Дублирован узел: ${copy.name}`);
+  };
+
+  const deleteSelected = (nodeId?: string) => {
+    const id = nodeId ?? selectedNodeId;
+    const target = scene.nodes.find((n) => n.id === id);
+    if (!target || target.parentId === null) return;
+    recordHistory();
+    const toRemove = new Set<string>([target.id]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const n of scene.nodes) {
+        if (n.parentId && toRemove.has(n.parentId) && !toRemove.has(n.id)) {
+          toRemove.add(n.id);
+          added = true;
+        }
+      }
+    }
+    scene.nodes = scene.nodes.filter((n) => !toRemove.has(n.id));
+    selectedNodeId = scene.nodes[0]?.id ?? null;
+    refreshSceneOnly();
+    inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries);
+    setDirty(true);
+    log('console', 'info', `Удалён узел: ${target.name}`);
+  };
+
+  const openAddNodeModal = () => {
+    showCreateNodeModal({
+      onCreate(nodeType) {
+        recordHistory();
+        const nextIndex = scene.nodes.length + 1;
+        const parent = scene.nodes.find((n) => n.id === selectedNodeId) ?? scene.nodes[0];
+        const newNode = createNode(nodeType, `${nodeType}_${nextIndex}`, parent?.id ?? null);
+        scene.nodes.push(newNode);
+        selectedNodeId = newNode.id;
+        refreshSceneOnly();
+        inspector.update(newNode, entries);
+        setDirty(true);
+        log('console', 'info', `Добавлен узел «${newNode.name}» (${nodeType}).`);
+      },
+    });
+  };
+
+  const createNewSceneDialog = () => {
+    const existingCount = entries.filter((e) => e.kind === 'scene').length;
+    showPromptModal({
+      title: 'Новая сцена',
+      label: 'Имя сцены',
+      initialValue: `level_${existingCount + 1}`,
+      confirmText: 'Создать',
+      onConfirm: (rawName) => {
+        const clean = rawName.replace(/\.ketscene$/i, '').trim();
+        if (!clean) return;
+        const path = `res://scenes/${clean}.ketscene`;
+        void (async () => {
+          const existing = await getEntry(project.id, path);
+          if (!existing) {
+            const newScene = createEmptyScene(clean, path);
+            await putEntry(project.id, path, 'scene', JSON.stringify(newScene, null, 2));
+          }
+          if (!openScenePaths.includes(path)) {
+            openScenePaths.push(path);
+          }
+          await reloadEntries();
+          await loadSceneFromVfs(path);
+          switchWorkspace('scene');
+          syncSceneTabs();
+          log('output', 'info', existing ? `Открыта сцена: ${path}` : `Создана и открыта сцена: ${path}`);
+        })();
+      },
+    });
+  };
+
+  const inspector = renderInspector({
+    onNodeChange() {
+      refreshSceneOnly();
+      setDirty(true);
+    },
+    onDuplicateNode: (id) => duplicateSelected(id),
+    onDeleteNode: (id) => deleteSelected(id),
+  });
+
+  const hierarchy = renderSceneHierarchy({
+    nodes: scene.nodes,
+    selectedNodeId,
+    onSelectNode(nodeId) {
+      selectedNodeId = nodeId;
+      hierarchy.update(scene.nodes, selectedNodeId);
+      sceneView.setSelection(nodeId);
+      inspector.update(scene.nodes.find((n) => n.id === nodeId) ?? null, entries);
+    },
+    onAddNode: openAddNodeModal,
+    onToggleVisible(nodeId) {
+      const target = scene.nodes.find((n) => n.id === nodeId);
+      if (!target) return;
+      target.visible = !target.visible;
+      refreshSceneOnly();
+      setDirty(true);
+    },
+    onDuplicateNode: (id) => duplicateSelected(id),
+    onDeleteNode: (id) => deleteSelected(id),
+  });
+
+  const fileSystem = renderFileSystem({
+    projectId: project.id,
+    entries,
+    onEntriesChanged: reloadEntries,
+    onOpenFile(entry) {
+      if (entry.kind === 'scene') {
+        void loadSceneFromVfs(entry.path).then(() => {
+          switchWorkspace('scene');
+          log('output', 'info', `Открыта сцена: ${entry.path}`);
+        });
+      } else if (entry.kind === 'script' || entry.kind === 'config') {
+        activeScriptPath = entry.path;
+        switchWorkspace('code');
+      } else if (entry.kind === 'logic') {
+        activeLogicPath = entry.path;
+        switchWorkspace('visual');
+      } else if (entry.kind === 'animation') {
+        activeAnimPath = entry.path;
+        switchWorkspace('animation');
+      } else {
+        log('output', 'info', `Выбран ресурс: ${entry.path}`);
+      }
+    },
+    onLog: (lvl, msg) => log('output', lvl, msg),
+  });
+
+  const mountWorkspaceOverlay = (ws: WorkspaceMode) => {
+    if (activeWorkspaceCleanup) {
+      activeWorkspaceCleanup();
+      activeWorkspaceCleanup = null;
+    }
+    sceneView.overlayHost.innerHTML = '';
+
+    if (ws === 'code') {
+      const el = renderCodeEditorWorkspace({
+        projectId: project.id,
+        entries,
+        activePath: activeScriptPath,
+        onSaved: async () => reloadEntries(),
+        onLog: (lvl, msg) => log('output', lvl, msg),
+      });
+      sceneView.overlayHost.appendChild(el);
+    } else if (ws === 'visual') {
+      const el = renderVisualLogicWorkspace({
+        projectId: project.id,
+        entries,
+        activePath: activeLogicPath,
+        onSaved: async () => reloadEntries(),
+        onLog: (lvl, msg) => log('output', lvl, msg),
+      });
+      sceneView.overlayHost.appendChild(el);
+    } else if (ws === 'tilemap') {
+      const el = renderTileMapWorkspace({
+        scene,
+        entries,
+        onCreateTileMapNode: () => {
+          recordHistory();
+          const tmNode = createNode('TileMap', 'TileMap', scene.nodes[0]?.id ?? null);
+          scene.nodes.push(tmNode);
+          selectedNodeId = tmNode.id;
+          refreshSceneOnly();
+          inspector.update(tmNode, entries);
+          setDirty(true);
+          return tmNode;
+        },
+        onChanged: () => {
+          refreshSceneOnly();
+          setDirty(true);
+        },
+        onLog: (lvl, msg) => log('output', lvl, msg),
+      });
+      sceneView.overlayHost.appendChild(el);
+    } else if (ws === 'animation') {
+      const anim = renderAnimationWorkspace({
+        projectId: project.id,
+        entries,
+        scene,
+        activePath: activeAnimPath,
+        onPreviewUpdate: () => refreshSceneOnly(),
+        onSaved: async () => reloadEntries(),
+        onLog: (lvl, msg) => log('output', lvl, msg),
+      });
+      sceneView.overlayHost.appendChild(anim.element);
+      activeWorkspaceCleanup = anim.dispose;
+    }
+  };
+
+  const switchWorkspace = (ws: WorkspaceMode) => {
+    if (ws !== 'scene' && playState !== 'stopped') {
+      stopRuntime();
+    }
+    activeWorkspace = ws;
+    topbar.setActiveWorkspace(ws);
+    if (ws === 'scene') {
+      if (activeWorkspaceCleanup) {
+        activeWorkspaceCleanup();
+        activeWorkspaceCleanup = null;
+      }
+      sceneView.setWorkspace('scene');
+      sceneView.setViewportTab('scene');
+      void sceneView.refreshScene(scene, selectedNodeId, entries);
+    } else {
+      mountWorkspaceOverlay(ws);
+      sceneView.setWorkspace(ws);
+    }
+    mobilePane = 'viewport';
+    main.setAttribute('data-mobile-pane', mobilePane);
+    updateMobileBtns();
+  };
+
+  const stopRuntime = () => {
+    if (runtime) {
+      runtime.destroy();
+      runtime = null;
+    }
+    playState = 'stopped';
+    topbar.setPlayState('stopped');
+    sceneView.fpsLabel.textContent = '— FPS';
+    log('console', 'info', 'Игра остановлена.');
+  };
+
+  const startRuntime = async () => {
+    stopRuntime();
+    await reloadEntries();
+    sceneView.setViewportTab('game');
+    playState = 'playing';
+    topbar.setPlayState('playing');
+    runtime = new GameRuntime({
+      host: sceneView.gameHost,
+      scene,
+      entries,
+      viewportWidth: project.viewportWidth,
+      viewportHeight: project.viewportHeight,
+      onLog: (lvl, msg) => log('console', lvl, msg),
+    });
+    runtime.setFpsTarget(sceneView.fpsLabel);
+    await runtime.start();
+  };
+
+  const handlePlayStateChange = (next: PlayState) => {
+    if (next === 'playing') {
+      if (playState === 'paused' && runtime) {
+        runtime.setPaused(false);
+        playState = 'playing';
+        topbar.setPlayState('playing');
+        log('console', 'info', 'Игра возобновлена.');
+      } else {
+        void startRuntime();
+      }
+    } else if (next === 'paused') {
+      if (runtime) {
+        runtime.setPaused(true);
+        playState = 'paused';
+        topbar.setPlayState('paused');
+        log('console', 'info', 'Игра на паузе.');
+      }
+    } else {
+      stopRuntime();
+      sceneView.setViewportTab('scene');
+    }
+  };
+
+  const topbar = renderTopbar({
+    projectName: project.name,
+    sceneName: scene.name,
+    dirty,
+    activeWorkspace,
+    activeTool,
+    playState,
+    onBackToProjects() {
+      void saveScene(true).finally(() => {
+        dispose();
+        callbacks.onBackToProjects();
+      });
+    },
+    onSaveScene: () => void saveScene(false),
+    onNewScene: createNewSceneDialog,
+    onExportHtml() {
+      exportProjectToHtml(project, scene, entries);
+      log('output', 'info', `Проект экспортирован в HTML5 (${project.name}.html).`);
+    },
+    onBackupProject() {
+      void saveScene(true).then(() => {
+        downloadProjectBackup(project, entries);
+        log('output', 'info', `Создана резервная копия проекта: ${project.name}.ketbak.json`);
+      });
+    },
+    onOpenSettings: () => showSettingsModal(),
+    onAddNode: openAddNodeModal,
+    onUndo: performUndo,
+    onRedo: performRedo,
+    onDuplicateNode: () => duplicateSelected(),
+    onDeleteNode: () => deleteSelected(),
+    onWorkspaceChange: switchWorkspace,
+    onToolChange(tool) {
+      activeTool = tool;
+    },
+    onPlayStateChange: handlePlayStateChange,
+  });
+
+  // Горячие клавиши редактора
+  const onKeyDown = (e: KeyboardEvent) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    const isEditingText = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (activeWorkspace === 'scene') {
+        e.preventDefault();
+        void saveScene(false);
+      }
+      return;
+    }
+    if (e.key === 'F5') {
+      e.preventDefault();
+      handlePlayStateChange(playState === 'stopped' ? 'playing' : 'stopped');
+      return;
+    }
+    if (isEditingText || activeWorkspace !== 'scene') return;
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      performUndo();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+      e.preventDefault();
+      performRedo();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      const src = scene.nodes.find((n) => n.id === selectedNodeId);
+      if (src && src.parentId !== null) {
+        clipboardNode = createNode(src.type, `${src.name}_copy`, src.parentId, {
+          position: { ...src.position },
+          scale: { ...src.scale },
+          rotation: src.rotation,
+          visible: src.visible,
+          props: { ...src.props },
+        });
+        log('debug', 'info', `Скопирован узел: ${src.name}`);
+      }
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+      if (clipboardNode) {
+        e.preventDefault();
+        recordHistory();
+        const pasted = createNode(clipboardNode.type, clipboardNode.name, clipboardNode.parentId ?? scene.nodes[0]?.id ?? null, {
+          position: { x: clipboardNode.position.x + 24, y: clipboardNode.position.y + 24 },
+          scale: { ...clipboardNode.scale },
+          rotation: clipboardNode.rotation,
+          visible: clipboardNode.visible,
+          props: { ...clipboardNode.props },
+        });
+        scene.nodes.push(pasted);
+        selectedNodeId = pasted.id;
+        refreshSceneOnly();
+        inspector.update(pasted, entries, scene.nodes);
+        setDirty(true);
+        log('console', 'info', `Вставлен узел: ${pasted.name}`);
+      }
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      duplicateSelected();
+    } else if (e.key === 'Delete') {
+      deleteSelected();
+    }
+  };
+  window.addEventListener('keydown', onKeyDown);
+
+  const unsubscribeSettings = onSettingsChange((next) => {
+    settings = next;
+    sceneView.setSettings(next);
+    sceneView.refreshTheme();
+  });
+
+  const main = document.createElement('main');
+  main.className = 'editor-main';
+  main.setAttribute('data-mobile-pane', mobilePane);
+
+  const leftColumn = document.createElement('div');
+  leftColumn.className = 'panel-left-column';
+  leftColumn.append(hierarchy.element, fileSystem.element);
+  main.append(leftColumn, sceneView.element, inspector.element, bottomPanel.element);
+
+  const mobileSwitcher = document.createElement('nav');
+  mobileSwitcher.className = 'mobile-panel-switcher';
+  const mobileDefs: Array<{ id: MobilePane; label: string }> = [
+    { id: 'viewport', label: 'Сцена' },
+    { id: 'hierarchy', label: 'Узлы' },
+    { id: 'filesystem', label: 'Файлы' },
+    { id: 'inspector', label: 'Свойства' },
+    { id: 'console', label: 'Консоль' },
+  ];
+  const mobileBtns = new Map<MobilePane, HTMLButtonElement>();
+  const updateMobileBtns = () => {
+    mobileBtns.forEach((btn, id) => btn.classList.toggle('active', id === mobilePane));
+  };
+  for (const def of mobileDefs) {
+    const btn = document.createElement('button');
+    btn.className = def.id === mobilePane ? 'mobile-panel-btn active' : 'mobile-panel-btn';
+    btn.type = 'button';
+    btn.textContent = def.label;
+    btn.addEventListener('click', () => {
+      mobilePane = def.id;
+      main.setAttribute('data-mobile-pane', mobilePane);
+      updateMobileBtns();
+    });
+    mobileBtns.set(def.id, btn);
+    mobileSwitcher.appendChild(btn);
+  }
+
+  const statusbar = document.createElement('footer');
+  statusbar.className = 'statusbar';
+  const modeLabel = project.mode === 'visual' ? 'Визуальная логика' : 'Редактор кода';
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v1.0 Beta</span><span>Режим: ${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
+
+  shell.append(topbar.element, main, mobileSwitcher, statusbar);
+  container.innerHTML = '';
+  container.appendChild(shell);
+
+  // Асинхронная инициализация VFS и активной сцены
+  void (async () => {
+    await ensureProjectWorkspace(project, project.template ?? 'empty');
+    await reloadEntries();
+    await loadSceneFromVfs(project.activeScenePath || project.mainScenePath);
+    sceneLoaded = true;
+    log('console', 'info', `Проект «${project.name}» загружен.`);
+    log('output', 'info', `Файлов в проекте: ${entries.length}.`);
+    log('debug', 'info', 'Нажмите F5 или ▶ для живого запуска сцены.');
+  })();
+
+  const dispose = () => {
+    if (autosaveTimer !== null) window.clearTimeout(autosaveTimer);
+    if (activeWorkspaceCleanup) activeWorkspaceCleanup();
+    stopRuntime();
+    unsubscribeSettings();
+    window.removeEventListener('keydown', onKeyDown);
+    sceneView.destroy();
+  };
+
+  return dispose;
+}

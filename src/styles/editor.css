@@ -1,0 +1,698 @@
+/* Главный редактор KET Engine */
+.editor-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-root);
+  overflow: hidden;
+}
+
+/* Верхняя панель */
+.topbar {
+  height: var(--topbar-height);
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  gap: 8px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: var(--font-size-sm);
+  padding: 0 6px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.topbar-brand .pm-logo {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.topbar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border-color);
+  margin: 0 4px;
+}
+
+.topbar-menu-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.topbar-menu-btn:hover {
+  color: var(--text-primary);
+}
+
+.workspace-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg-input);
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+}
+
+.workspace-tab {
+  height: 24px;
+  padding: 0 9px;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-radius: 2px;
+}
+
+.workspace-tab.active {
+  background: var(--bg-panel);
+  color: var(--accent);
+  border-color: var(--border-color);
+}
+
+.play-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg-input);
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+}
+
+.play-controls .btn-icon {
+  width: 26px;
+  height: 24px;
+}
+
+.play-controls .btn-play.active {
+  color: var(--success);
+  background: rgba(22, 163, 74, 0.16);
+}
+
+/* Основная рабочая сетка (Linux/Windows Desktop) */
+.editor-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 240px 1fr 270px;
+  grid-template-rows: 1fr 190px;
+  grid-template-areas:
+    "left center right"
+    "bottom bottom right";
+  gap: 1px;
+  background: var(--border-color);
+}
+
+.panel-left-column {
+  grid-area: left;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 1px;
+  background: var(--border-color);
+  min-height: 0;
+  min-width: 0;
+}
+
+.panel-center {
+  grid-area: center;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+}
+
+.panel-right {
+  grid-area: right;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+}
+
+.panel-bottom {
+  grid-area: bottom;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+}
+
+/* Общие стили панелей */
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.panel-header {
+  height: var(--panel-header-height);
+  padding: 0 8px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.panel-header .btn-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+}
+
+/* Дерево (Scene Hierarchy & FileSystem) */
+.tree-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.tree-item {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-item:hover {
+  background: var(--bg-hover);
+}
+
+.tree-item.selected {
+  background: var(--bg-selected);
+  color: var(--text-primary);
+}
+
+.tree-item-type {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.tree-item .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--text-secondary);
+}
+
+.tree-item.selected .icon {
+  color: var(--accent);
+}
+
+/* Вкладки открытых сцен (стиль Godot) */
+.scene-tabs-bar {
+  height: 28px;
+  padding: 0 6px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.scene-tab {
+  height: 24px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border: 1px solid transparent;
+  border-bottom: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.scene-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.scene-tab.active {
+  background: var(--bg-header);
+  color: var(--accent);
+  border-color: var(--border-color);
+  font-weight: 600;
+}
+
+.scene-tab-close {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 2px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.scene-tab-close:hover {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.scene-tab-add {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-left: 2px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.scene-tab-add:hover {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+
+/* Центральный вьюпорт (Scene / Game + заглушки рабочих областей) */
+.viewport-tabs {
+  height: var(--panel-header-height);
+  padding: 0 8px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+
+.tab-btn {
+  height: 100%;
+  padding: 0 12px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.tab-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  background: transparent;
+}
+
+.viewport-info {
+  font-size: var(--font-size-xs);
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.viewport-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--bg-viewport);
+  overflow: hidden;
+}
+
+.viewport-canvas-host {
+  width: 100%;
+  height: 100%;
+}
+
+.viewport-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.workspace-stub {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg-viewport);
+  color: var(--text-secondary);
+}
+
+.workspace-stub-title {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.workspace-stub-desc {
+  max-width: 360px;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.workspace-stub-tag {
+  font-size: var(--font-size-xs);
+  font-family: var(--font-mono);
+  padding: 2px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--accent);
+}
+
+/* Инспектор */
+.inspector-section {
+  border-bottom: 1px solid var(--border-color);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspector-section-title {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.inspector-row {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.inspector-vec2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.inspector-vec-field {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.inspector-axis {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  width: 10px;
+}
+
+.inspector-empty {
+  padding: 20px 12px;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* Нижняя панель */
+.console-output {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.log-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+
+.log-time {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.log-level-info {
+  color: var(--text-primary);
+}
+
+.log-level-warn {
+  color: var(--warning);
+}
+
+.log-level-error {
+  color: var(--danger);
+}
+
+/* Статус-бар */
+.statusbar {
+  height: var(--statusbar-height);
+  padding: 0 10px;
+  background: var(--bg-header);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.statusbar-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Мобильная навигация (по умолчанию скрыта на Desktop) */
+.mobile-panel-switcher {
+  display: none;
+}
+
+/* ============================================================================
+   Адаптивная компоновка: Android Landscape (широкий невысокий экран)
+   ============================================================================ */
+@media (max-width: 960px) and (orientation: landscape) {
+  .editor-main {
+    grid-template-columns: 1fr 220px;
+    grid-template-rows: 1fr 120px;
+    grid-template-areas:
+      "center right"
+      "bottom right";
+  }
+
+  .panel-left-column {
+    display: none;
+  }
+
+  .editor-main[data-mobile-pane="hierarchy"] .panel-left-column,
+  .editor-main[data-mobile-pane="filesystem"] .panel-left-column {
+    display: flex;
+    flex-direction: column;
+    grid-area: right;
+  }
+
+  .editor-main[data-mobile-pane="hierarchy"] .panel-right,
+  .editor-main[data-mobile-pane="filesystem"] .panel-right {
+    display: none;
+  }
+
+  .editor-main[data-mobile-pane="hierarchy"] .panel-filesystem,
+  .editor-main[data-mobile-pane="filesystem"] .panel-hierarchy {
+    display: none;
+  }
+
+  .mobile-panel-switcher {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 6px;
+    height: 32px;
+    background: var(--bg-header);
+    border-top: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+
+  .mobile-panel-btn {
+    flex: 1;
+    height: 24px;
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+  }
+
+  .mobile-panel-btn.active {
+    background: var(--bg-selected);
+    color: var(--accent);
+  }
+}
+
+/* ============================================================================
+   Адаптивная компоновка: Android Portrait (узкий вертикальный экран)
+   ============================================================================ */
+@media (max-width: 820px) and (orientation: portrait) {
+  .topbar-menu-group {
+    display: none;
+  }
+
+  .editor-main {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-panel);
+  }
+
+  .panel-center {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .panel-left-column,
+  .panel-right,
+  .panel-bottom {
+    display: none;
+  }
+
+  .editor-main[data-mobile-pane="hierarchy"] .panel-center,
+  .editor-main[data-mobile-pane="filesystem"] .panel-center,
+  .editor-main[data-mobile-pane="inspector"] .panel-center,
+  .editor-main[data-mobile-pane="console"] .panel-center {
+    display: none;
+  }
+
+  .editor-main[data-mobile-pane="hierarchy"] .panel-left-column,
+  .editor-main[data-mobile-pane="filesystem"] .panel-left-column {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .editor-main[data-mobile-pane="hierarchy"] .panel-filesystem,
+  .editor-main[data-mobile-pane="filesystem"] .panel-hierarchy {
+    display: none;
+  }
+
+  .editor-main[data-mobile-pane="inspector"] .panel-right {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .editor-main[data-mobile-pane="console"] .panel-bottom {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .mobile-panel-switcher {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    height: 40px;
+    background: var(--bg-header);
+    border-top: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+
+  .mobile-panel-btn {
+    flex: 1;
+    height: 30px;
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+    border-radius: var(--radius-sm);
+  }
+
+  .mobile-panel-btn.active {
+    background: var(--bg-selected);
+    color: var(--accent);
+  }
+
+  .statusbar {
+    display: none;
+  }
+}

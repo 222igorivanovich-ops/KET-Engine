@@ -1,0 +1,22 @@
+{
+  "name": "ket-engine",
+  "version": "1.0.0-beta.1",
+  "private": true,
+  "license": "MIT",
+  "description": "KET Engine — лёгкий 2D-движок для создания браузерных игр",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:linux": "npm run build && python3 desktop/build_linux_app.py",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pixi.js": "^8.9.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0"
+  }
+}
