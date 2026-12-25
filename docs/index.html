@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#181a1f" />
+    <link rel="icon" type="image/png" href="./assets/cat_sleep.png" />
+    <title>KET Engine — Lightweight 2D Game Engine</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="container nav-inner">
+        <a href="#" class="brand">
+          <img src="./assets/cat_logo.png" alt="KET Engine" />
+          <span>KET Engine</span>
+        </a>
+        <nav class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#quickstart">Quick Start</a>
+          <a href="#download">Download</a>
+          <a href="https://github.com/222igorivanovich-ops/KET-Engine" target="_blank" rel="noopener">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <span class="badge">v2.0.0 · MIT License</span>
+            <h1>The lightweight 2D game engine.</h1>
+            <p>
+              Build fast browser, Linux, and Android games with TypeScript, PixiJS 8 (WebGL), HTML5, and CSS —
+              clean, compact, and free forever.
+            </p>
+            <div class="cta-row">
+              <a
+                class="btn btn-primary"
+                href="https://github.com/222igorivanovich-ops/KET-Engine/releases/latest"
+                target="_blank"
+                rel="noopener"
+              >
+                Download Latest (Linux)
+              </a>
+              <a
+                class="btn"
+                href="https://github.com/222igorivanovich-ops/KET-Engine"
+                target="_blank"
+                rel="noopener"
+              >
+                View on GitHub
+              </a>
+            </div>
+          </div>
+          <div class="hero-mascot">
+            <img src="./assets/cat_logo.png" alt="KET Engine Mascot" />
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="container">
+          <h2 class="section-title">Everything you need for 2D games</h2>
+          <p class="section-sub">Inspired by clean scene-tree editors, built for speed on any hardware.</p>
+          <div class="grid-3">
+            <div class="card">
+              <h3>PixiJS 8 WebGL Viewport</h3>
+              <p>On-demand rendering, texture caching, pan &amp; zoom, grid snapping, and corner resize gizmo handles.</p>
+            </div>
+            <div class="card">
+              <h3>Visual Logic &amp; Code Editor</h3>
+              <p>Connect visual logic blocks with variables and conditions, or write JavaScript with direct engine API access.</p>
+            </div>
+            <div class="card">
+              <h3>TileMap Editor</h3>
+              <p>Paint levels with brush and eraser tools, multiple layers, TileSet textures, and automatic tile collisions.</p>
+            </div>
+            <div class="card">
+              <h3>Physics 2D</h3>
+              <p>Static &amp; dynamic bodies, Box and Circle colliders, gravity, friction, restitution, and Area2D triggers.</p>
+            </div>
+            <div class="card">
+              <h3>Camera 2D &amp; Animation</h3>
+              <p>Multi-camera support, smooth player follow, camera bounds, keyframes, Sprite Animation, and State Machine.</p>
+            </div>
+            <div class="card">
+              <h3>HTML5 &amp; Android Export</h3>
+              <p>Export standalone single-file HTML5 games or generate a clean AndroidX WebView project for APK / Google Play AAB.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="quickstart" class="section section-alt">
+        <div class="container">
+          <h2 class="section-title">Quick Start</h2>
+          <p class="section-sub">Run the native Linux binary or build directly from source.</p>
+          <pre class="code-box"><code># Run the Linux executable
+chmod +x KET-Engine
+./KET-Engine
+
+# Or build from source
+git clone https://github.com/222igorivanovich-ops/KET-Engine.git
+cd KET-Engine
+npm install
+npm run dev</code></pre>
+        </div>
+      </section>
+
+      <section id="download" class="section">
+        <div class="container">
+          <div class="download-box">
+            <div>
+              <h3>Ready to build your next 2D game?</h3>
+              <p>KET Engine v2.0.0 is packaged as a lightweight 64-bit Linux ELF executable (~474 KB).</p>
+            </div>
+            <a
+              class="btn btn-primary"
+              href="https://github.com/222igorivanovich-ops/KET-Engine/releases/tag/v2.0.0"
+              target="_blank"
+              rel="noopener"
+            >
+              Download v2.0.0
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <div>
+          © 2026 KET Engine · Released under the
+          <a href="https://github.com/222igorivanovich-ops/KET-Engine/blob/main/LICENSE" target="_blank" rel="noopener">
+            MIT License
+          </a>
+          ·
+          <a
+            href="https://github.com/222igorivanovich-ops/KET-Engine/blob/main/THIRD_PARTY_NOTICES.md"
+            target="_blank"
+            rel="noopener"
+          >
+            Third-Party Notices
+          </a>
+        </div>
+        <img class="footer-mascot" src="./assets/cat_sleep.png" alt="Sleeping KET cat" />
+      </div>
+    </footer>
+  </body>
+</html>
