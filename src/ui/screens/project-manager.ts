@@ -1,6 +1,8 @@
 import { importProjectBackup } from '../../core/backup';
+import { t } from '../../core/i18n';
 import { icons } from '../../core/icons';
 import { mascot } from '../../core/mascot';
+import { loadSettings } from '../../core/settings';
 import { deleteProject, formatDate, loadProjects, renameProject } from '../../core/storage';
 import type { ProjectRecord } from '../../core/types';
 import { showConfirmModal, showPromptModal } from '../components/modal';
@@ -24,16 +26,26 @@ export function renderProjectManager(container: HTMLElement, callbacks: ProjectM
 
   const brand = document.createElement('div');
   brand.className = 'pm-brand';
-  brand.innerHTML = `<img src="${mascot.logo}" alt="KET" style="width:26px;height:26px;object-fit:contain;" /><span>KET Engine</span><span class="pm-version">v1.0 Beta</span>`;
+  brand.innerHTML = `<img src="${mascot.logo}" alt="KET" style="width:26px;height:26px;object-fit:contain;" /><span>KET Engine</span><span class="pm-version">v1.0.1</span>`;
 
   const headerActions = document.createElement('div');
   headerActions.className = 'pm-header-actions';
 
+  const lang = loadSettings().language;
+
   const settingsBtn = document.createElement('button');
   settingsBtn.className = 'btn';
   settingsBtn.type = 'button';
-  settingsBtn.innerHTML = `${icons.settings}<span>Настройки</span>`;
-  settingsBtn.addEventListener('click', () => showSettingsModal());
+  settingsBtn.innerHTML = `${icons.settings}<span>${t(lang, 'settings')}</span>`;
+  settingsBtn.addEventListener('click', () =>
+    showSettingsModal({
+      onChange: (next) => {
+        if (next.language !== lang) {
+          renderProjectManager(container, callbacks);
+        }
+      },
+    }),
+  );
 
   headerActions.appendChild(settingsBtn);
   header.append(brand, headerActions);
@@ -46,7 +58,7 @@ export function renderProjectManager(container: HTMLElement, callbacks: ProjectM
 
   const title = document.createElement('h1');
   title.className = 'pm-title';
-  title.textContent = 'Менеджер проектов';
+  title.textContent = t(lang, 'pmTitle');
 
   const toolbarActions = document.createElement('div');
   toolbarActions.className = 'pm-toolbar-actions';
@@ -54,7 +66,7 @@ export function renderProjectManager(container: HTMLElement, callbacks: ProjectM
   const searchInput = document.createElement('input');
   searchInput.className = 'input pm-search';
   searchInput.type = 'search';
-  searchInput.placeholder = 'Поиск проекта...';
+  searchInput.placeholder = t(lang, 'pmSearch');
 
   const importInput = document.createElement('input');
   importInput.type = 'file';
@@ -78,14 +90,14 @@ export function renderProjectManager(container: HTMLElement, callbacks: ProjectM
   const importBtn = document.createElement('button');
   importBtn.className = 'btn';
   importBtn.type = 'button';
-  importBtn.innerHTML = `${icons.upload}<span>Импорт</span>`;
-  importBtn.title = 'Импортировать резервную копию (.ketbak.json)';
+  importBtn.innerHTML = `${icons.upload}<span>${t(lang, 'pmImport')}</span>`;
+  importBtn.title = 'Import (.ketbak.json)';
   importBtn.addEventListener('click', () => importInput.click());
 
   const createBtn = document.createElement('button');
   createBtn.className = 'btn btn-primary';
   createBtn.type = 'button';
-  createBtn.innerHTML = `${icons.plus}<span>Создать проект</span>`;
+  createBtn.innerHTML = `${icons.plus}<span>${t(lang, 'pmCreate')}</span>`;
   createBtn.addEventListener('click', callbacks.onCreateProject);
 
   toolbarActions.append(searchInput, importBtn, importInput, createBtn);
@@ -102,7 +114,7 @@ export function renderProjectManager(container: HTMLElement, callbacks: ProjectM
     if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'pm-empty';
-      empty.innerHTML = `<img src="${mascot.idle}" alt="KET" style="height:84px;object-fit:contain;margin-bottom:10px;opacity:0.92;" /><div>${query ? 'Проекты не найдены.' : 'Список недавних проектов пуст. Создайте первый проект.'}</div>`;
+      empty.innerHTML = `<img src="${mascot.idle}" alt="KET" style="height:84px;object-fit:contain;margin-bottom:10px;opacity:0.92;" /><div>${query ? t(lang, 'pmNotFound') : t(lang, 'pmEmpty')}</div>`;
       list.appendChild(empty);
       return;
     }
@@ -127,10 +139,10 @@ export function renderProjectManager(container: HTMLElement, callbacks: ProjectM
 
       const modeBadge = document.createElement('span');
       modeBadge.className = 'pm-badge';
-      modeBadge.textContent = project.mode === 'visual' ? 'Визуальная логика' : 'Редактор кода';
+      modeBadge.textContent = project.mode === 'visual' ? t(lang, 'modeVisual') : t(lang, 'modeCode');
 
       const dateSpan = document.createElement('span');
-      dateSpan.textContent = `Изменён: ${formatDate(project.updatedAt)}`;
+      dateSpan.textContent = `${t(lang, 'pmModified')}: ${formatDate(project.updatedAt)}`;
 
       meta.append(modeBadge, dateSpan);
       info.append(name, meta);
@@ -141,7 +153,7 @@ export function renderProjectManager(container: HTMLElement, callbacks: ProjectM
       const openBtn = document.createElement('button');
       openBtn.className = 'btn';
       openBtn.type = 'button';
-      openBtn.textContent = 'Открыть';
+      openBtn.textContent = t(lang, 'pmOpen');
       openBtn.addEventListener('click', (event) => {
         event.stopPropagation();
         callbacks.onOpenProject(project);

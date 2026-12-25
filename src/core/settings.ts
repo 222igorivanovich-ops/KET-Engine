@@ -48,6 +48,7 @@ export function applySettings(settings: EngineSettings): void {
   const root = document.documentElement;
   root.setAttribute('data-ui-mode', settings.uiMode);
   root.setAttribute('data-ui-scale', String(settings.uiScale));
+  root.setAttribute('lang', settings.language);
   applyTheme(settings.theme);
 }
 
