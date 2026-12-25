@@ -1,4 +1,4 @@
-# KET Engine v1.0 Beta
+# KET Engine v2.0.2.1 Beta
 
 A lightweight 2D game engine for building browser and cross-platform games with **TypeScript**, **PixiJS 8 (WebGL)**, **HTML5**, and **CSS** — no React or unnecessary bloat.
 
