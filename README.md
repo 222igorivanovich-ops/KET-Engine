@@ -1,6 +1,7 @@
 # KET Engine v2.0.2.1 Beta
 
 A lightweight 2D game engine for building browser and cross-platform games with **TypeScript**, **PixiJS 8 (WebGL)**, **HTML5**, and **CSS** — no React or unnecessary bloat.
+Official Website https://222igorivanovich-ops.github.io/KET-Engine/
 
 ## Features
 - **Project Manager**: create projects (empty project or Platformer template), pick a project folder, search, rename, delete, and import/export full project backups (`.ketbak.json`).
