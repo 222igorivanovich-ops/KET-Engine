@@ -320,3 +320,26 @@ export function createDefaultAnimationClip(): AnimationClip {
     ],
   };
 }
+
+// Recognize the original stock platformer graph before upgrading it.
+// Edited graphs are left untouched.
+export function isLegacyPlatformerGraph(graph: LogicGraph): boolean {
+  const expected: Record<string, { kind: string; params: Record<string, string> }> = {
+    b_start: { kind: 'on_start', params: {} },
+    b_log: { kind: 'log', params: { text: 'Сцена запущена!' } },
+    b_key_r: { kind: 'on_key', params: { key: 'ArrowRight' } },
+    b_move_r: { kind: 'move_by', params: { dx: '220', dy: '0' } },
+    b_key_l: { kind: 'on_key', params: { key: 'ArrowLeft' } },
+    b_move_l: { kind: 'move_by', params: { dx: '-220', dy: '0' } },
+  };
+  const edges = ['b_start>b_log', 'b_key_r>b_move_r', 'b_key_l>b_move_l'];
+  return Array.isArray(graph.blocks) && Array.isArray(graph.edges) &&
+    graph.blocks.length === Object.keys(expected).length && graph.edges.length === edges.length &&
+    graph.blocks.every(b => {
+      const e = expected[b.id];
+      return e && e.kind === b.kind && b.params &&
+        Object.keys(b.params).length === Object.keys(e.params).length &&
+        Object.entries(e.params).every(([key, value]) => b.params[key] === value);
+    }) && new Set(graph.blocks.map(b => b.id)).size === Object.keys(expected).length &&
+    edges.every(pair => graph.edges.some(e => e.from + '>' + e.to === pair));
+}

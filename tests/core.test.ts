@@ -133,3 +133,25 @@ test('circle and box overlap handles separation', () => {
   b.position.x += 20;
   assert.equal(bodiesOverlap(a, b), false);
 });
+
+import { isLegacyPlatformerGraph } from '../src/core/templates';
+test('legacy graph migration preserves edited graphs', () => {
+  const graph = {
+    blocks: [
+      { id: 'b_start', kind: 'on_start' as const, x: 0, y: 0, params: {} },
+      { id: 'b_log', kind: 'log' as const, x: 0, y: 0, params: { text: 'Сцена запущена!' } },
+      { id: 'b_key_r', kind: 'on_key' as const, x: 0, y: 0, params: { key: 'ArrowRight' } },
+      { id: 'b_move_r', kind: 'move_by' as const, x: 0, y: 0, params: { dx: '220', dy: '0' } },
+      { id: 'b_key_l', kind: 'on_key' as const, x: 0, y: 0, params: { key: 'ArrowLeft' } },
+      { id: 'b_move_l', kind: 'move_by' as const, x: 0, y: 0, params: { dx: '-220', dy: '0' } },
+    ],
+    edges: [
+      { id: '1', from: 'b_start', to: 'b_log' },
+      { id: '2', from: 'b_key_r', to: 'b_move_r' },
+      { id: '3', from: 'b_key_l', to: 'b_move_l' },
+    ],
+  };
+  assert.equal(isLegacyPlatformerGraph(graph), true);
+  graph.blocks[3].params.dx = '300';
+  assert.equal(isLegacyPlatformerGraph(graph), false);
+});

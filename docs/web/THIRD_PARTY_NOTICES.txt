@@ -1,6 +1,6 @@
 # Third-Party Components and Licenses
 
-KET Engine 2.1.0.2 is licensed under the **MIT License** (see [LICENSE](LICENSE)).
+KET Engine 2.1.0.3 is licensed under the **MIT License** (see [LICENSE](LICENSE)).
 The following open-source technologies are used in building and running the engine:
 
 - **PixiJS** (v8) — MIT License — https://pixijs.com/

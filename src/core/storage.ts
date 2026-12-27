@@ -1,6 +1,7 @@
 import {
   createDefaultAnimationClip,
   createDefaultLogicGraph,
+  isLegacyPlatformerGraph,
   createEmptyScene,
   createPlatformerScene,
   createPlatformerScript,
@@ -53,6 +54,15 @@ export async function ensureProjectWorkspace(
     }
 
     const logicEntry = await getEntry(project.id, 'res://logic/player.ketlogic');
+    if (logicEntry?.content && template === 'demo' && project.mode === 'visual') {
+      try {
+        if (isLegacyPlatformerGraph(JSON.parse(logicEntry.content))) {
+          await putEntry(project.id, logicEntry.path, 'logic', JSON.stringify(createDefaultLogicGraph('demo'), null, 2));
+        }
+      } catch {
+        // Preserve invalid or user-edited files for manual recovery.
+      }
+    }
     if (!logicEntry) {
       await putEntry(
         project.id,
