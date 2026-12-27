@@ -369,6 +369,7 @@ export class GameRuntime {
     host.appendChild(app.canvas);
 
     this.textures = await preloadTextures(entries);
+    if (this.destroyed) return;
 
     // Глубокий снимок сцены, чтобы игра не портила данные редактора
     const clonedNodes: SceneNode[] = scene.nodes.map((n) => ({
@@ -377,6 +378,7 @@ export class GameRuntime {
       scale: { ...n.scale },
       props: {
         ...n.props,
+        animationParameters: n.props.animationParameters ? { ...n.props.animationParameters } : undefined,
         material: n.props.material ? { ...n.props.material } : undefined,
         spriteFrames: n.props.spriteFrames ? [...n.props.spriteFrames] : undefined,
         tileMap: n.props.tileMap

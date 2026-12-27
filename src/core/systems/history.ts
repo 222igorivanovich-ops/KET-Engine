@@ -14,6 +14,7 @@ function cloneScene(scene: SceneData): SceneData {
       scale: { ...n.scale },
       props: {
         ...n.props,
+        animationParameters: n.props.animationParameters ? { ...n.props.animationParameters } : undefined,
         material: n.props.material ? { ...n.props.material } : undefined,
         spriteFrames: n.props.spriteFrames ? [...n.props.spriteFrames] : undefined,
         tileMap: n.props.tileMap

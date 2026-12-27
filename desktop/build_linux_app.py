@@ -66,18 +66,32 @@ class MemoryHandler(http.server.BaseHTTPRequestHandler):
                     base_dir = Path.home() / folder_hint[2:]
                 else:
                     base_dir = Path.home() / "KET-Projects" / safe_name
+                base_dir = base_dir.resolve()
+                if not base_dir.is_relative_to(Path.home().resolve()):
+                    raise ValueError("Project folder must be inside the home directory")
                 base_dir.mkdir(parents=True, exist_ok=True)
                 for entry in entries:
                     rel = (entry.get("path") or "").replace("res://", "").lstrip("/")
-                    if not rel or ".." in rel:
+                    if not rel:
                         continue
-                    target = base_dir / rel
+                    target = (base_dir / rel).resolve()
+                    if not target.is_relative_to(base_dir) or target == base_dir:
+                        raise ValueError("Invalid project path")
                     if entry.get("kind") == "folder":
                         target.mkdir(parents=True, exist_ok=True)
                     else:
                         target.parent.mkdir(parents=True, exist_ok=True)
                         content = entry.get("content") or ""
-                        if isinstance(content, str) and not content.startswith("data:"):
+                        if not isinstance(content, str):
+                            raise ValueError("Invalid file content")
+                        if content.startswith("data:"):
+                            from urllib.parse import unquote_to_bytes
+                            header, separator, data = content.partition(",")
+                            if not separator:
+                                raise ValueError("Invalid data URL")
+                            binary = base64.b64decode(data, validate=True) if ";base64" in header else unquote_to_bytes(data)
+                            target.write_bytes(binary)
+                        else:
                             target.write_text(content, encoding="utf-8")
                 resp = json.dumps({"ok": True, "path": str(base_dir)}).encode("utf-8")
                 self.send_response(200)

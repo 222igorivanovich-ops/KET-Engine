@@ -155,3 +155,22 @@ test('legacy graph migration preserves edited graphs', () => {
   graph.blocks[3].params.dx = '300';
   assert.equal(isLegacyPlatformerGraph(graph), false);
 });
+
+test('history isolates animation parameters', () => {
+  const n = node('a'); n.props.animationParameters = { moving: false };
+  const scene: SceneData = { id: 's', name: 's', path: 'res://s', backgroundColor: '#000', nodes: [n] };
+  const history = new SceneHistory(); history.push(scene);
+  n.props.animationParameters.moving = true;
+  assert.equal(history.undo(scene)?.nodes[0].props.animationParameters?.moving, false);
+});
+
+import { importProjectBackup } from '../src/core/backup';
+test('backup rejects duplicate and traversal paths before writing', async () => {
+  const project = { name: 'Test', mainScenePath: 'res://main', activeScenePath: 'res://main',
+    viewportWidth: 100, viewportHeight: 100 };
+  const file = (paths: string[]) => new File([JSON.stringify({
+    format: 'ket-backup-v1', project, entries: paths.map(path => ({ path, kind: 'script', content: '' })),
+  })], 'backup.json');
+  await assert.rejects(importProjectBackup(file(['res://scripts/../bad.js'])));
+  await assert.rejects(importProjectBackup(file(['res://a.js', 'res:/a.js'])));
+});
