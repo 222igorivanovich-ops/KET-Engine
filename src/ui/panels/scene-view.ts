@@ -1,3 +1,4 @@
+import { localToWorld, safeParent, worldToLocal } from '../../core/scene-graph';
 import { Application, Container, Graphics, Texture } from 'pixi.js';
 import { buildPixiNodeVisual, preloadTextures } from '../../core/runtime';
 import type { EngineSettings, SceneData, SceneNode, VfsEntry, ViewportTab, WorkspaceMode } from '../../core/types';
@@ -152,8 +153,10 @@ export function renderSceneView(options: SceneViewOptions): {
       if (node) {
         const w = (node.props.width ?? 48) * node.scale.x;
         const h = (node.props.height ?? 48) * node.scale.y;
-        const x = node.position.x;
-        const y = node.position.y;
+        const map = new Map(currentScene.nodes.map(n => [n.id, n]));
+        const center = localToWorld({ x: 0, y: 0 }, node, map);
+        const x = center.x;
+        const y = center.y;
         const isTopLeft = node.type === 'Label';
         const rx = isTopLeft ? x - 4 : x - w / 2 - 4;
         const ry = isTopLeft ? y - 4 : y - h / 2 - 4;
@@ -245,9 +248,11 @@ export function renderSceneView(options: SceneViewOptions): {
   const rebuildNodes = () => {
     nodesLayer.removeChildren().forEach((c) => c.destroy({ children: true, texture: false, textureSource: false }));
     if (!currentScene) return;
+    const map = new Map(currentScene.nodes.map(n => [n.id, n]));
+    const visuals = new Map(currentScene.nodes.map(n => [n.id, buildPixiNodeVisual(n, textures, true)]));
     for (const node of currentScene.nodes) {
-      const visual = buildPixiNodeVisual(node, textures, true);
-      nodesLayer.addChild(visual);
+      const parent = safeParent(node, map);
+      (parent ? visuals.get(parent.id)! : nodesLayer).addChild(visuals.get(node.id)!);
     }
     drawGridAndSelection();
   };
@@ -269,23 +274,15 @@ export function renderSceneView(options: SceneViewOptions): {
     const candidates = [...currentScene.nodes]
       .filter((n) => n.visible && n.parentId !== null)
       .sort((a, b) => (b.props.zIndex ?? 0) - (a.props.zIndex ?? 0));
+    const map = new Map(currentScene.nodes.map(n => [n.id, n]));
     for (const node of candidates) {
-      const w = (node.props.width ?? 48) * Math.abs(node.scale.x);
-      const h = (node.props.height ?? 48) * Math.abs(node.scale.y);
+      const p = worldToLocal({ x: wx, y: wy }, node, map);
+      const w = node.props.width ?? 48;
+      const h = node.props.height ?? 48;
       if (node.type === 'Label') {
-        const lw = Math.max(80, (node.props.text?.length ?? 4) * 12);
-        const lh = (node.props.fontSize ?? 20) + 10;
-        if (wx >= node.position.x && wx <= node.position.x + lw && wy >= node.position.y && wy <= node.position.y + lh) {
-          return node;
-        }
-      } else if (
-        wx >= node.position.x - w / 2 - 6 &&
-        wx <= node.position.x + w / 2 + 6 &&
-        wy >= node.position.y - h / 2 - 6 &&
-        wy <= node.position.y + h / 2 + 6
-      ) {
-        return node;
-      }
+        if (p.x >= 0 && p.x <= Math.max(80, (node.props.text?.length ?? 4) * 12) &&
+          p.y >= 0 && p.y <= (node.props.fontSize ?? 20) + 10) return node;
+      } else if (Math.abs(p.x) <= w / 2 + 6 && Math.abs(p.y) <= h / 2 + 6) return node;
     }
     return null;
   };
@@ -342,11 +339,9 @@ export function renderSceneView(options: SceneViewOptions): {
     if (hit) {
       currentSelectedId = hit.id;
       options.onSelectNode(hit.id);
-      draggingNode = {
-        id: hit.id,
-        offsetX: hit.position.x - worldPt.x,
-        offsetY: hit.position.y - worldPt.y,
-      };
+      const map = new Map(currentScene!.nodes.map(n => [n.id, n]));
+      const center = localToWorld({ x: 0, y: 0 }, hit, map);
+      draggingNode = { id: hit.id, offsetX: center.x - worldPt.x, offsetY: center.y - worldPt.y };
       canvasHost.setPointerCapture(e.pointerId);
       drawGridAndSelection();
     } else {
@@ -394,11 +389,10 @@ export function renderSceneView(options: SceneViewOptions): {
       }
       const target = currentScene.nodes.find((n) => n.id === draggingNode!.id);
       if (target) {
-        target.position.x = nx;
-        target.position.y = ny;
-        const vis = nodesLayer.children.find((c) => c.label === target.id);
-        if (vis) vis.position.set(nx, ny);
-        drawGridAndSelection();
+        const map = new Map(currentScene.nodes.map(n => [n.id, n]));
+        const local = worldToLocal({ x: nx, y: ny }, safeParent(target, map), map);
+        target.position = local;
+        rebuildNodes();
       }
     }
   });

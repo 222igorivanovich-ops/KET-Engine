@@ -1,7 +1,7 @@
 import type { VfsEntry, VfsKind } from './types';
 
 const DB_NAME = 'ket_engine_vfs_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'entries';
 
 function uid(): string {
@@ -10,10 +10,11 @@ function uid(): string {
 
 export function normalizePath(path: string): string {
   let clean = path.trim().replace(/\\/g, '/');
+  clean = clean.replace(/^res:\/(?!\/)/, 'res://');
   if (!clean.startsWith('res://')) {
     clean = `res://${clean.replace(/^\/+/, '')}`;
   }
-  clean = clean.replace(/\/+/g, '/');
+  clean = 'res://' + clean.slice('res://'.length).replace(/\/+/g, '/').replace(/^\/+/, '');
   if (clean.length > 'res://'.length && clean.endsWith('/')) {
     clean = clean.slice(0, -1);
   }
@@ -69,6 +70,17 @@ function openDb(): Promise<IDBDatabase | null> {
           const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
           store.createIndex('projectId', 'projectId', { unique: false });
           store.createIndex('project_path', ['projectId', 'path'], { unique: true });
+        } else {
+          const store = req.transaction!.objectStore(STORE_NAME);
+          const cursor = store.openCursor();
+          cursor.onsuccess = () => {
+            const item = cursor.result;
+            if (!item) return;
+            const entry = item.value as VfsEntry;
+            const path = normalizePath(entry.path);
+            item.update({ ...entry, path, name: getBaseName(path), parentPath: getParentPath(path) });
+            item.continue();
+          };
         }
       };
       req.onsuccess = () => resolve(req.result);

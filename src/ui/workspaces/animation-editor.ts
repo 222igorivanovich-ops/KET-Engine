@@ -1,5 +1,5 @@
 import { icons } from '../../core/icons';
-import { applyAnimatedValue, sampleTrackValue } from '../../core/runtime';
+import { applyAnimatedValue, sampleTrackValue, createDefaultStateMachine } from '../../core/systems/animation';
 import type { AnimProperty, AnimationClip, SceneData, VfsEntry } from '../../core/types';
 import { putEntry } from '../../core/vfs';
 
@@ -30,6 +30,7 @@ export function renderAnimationWorkspace(options: AnimationEditorOptions): {
         fps: parsed.fps || 60,
         loop: parsed.loop !== false,
         tracks: Array.isArray(parsed.tracks) ? parsed.tracks : [],
+        stateMachine: parsed.stateMachine,
       };
     } catch {
       // keep default
@@ -92,6 +93,39 @@ export function renderAnimationWorkspace(options: AnimationEditorOptions): {
   left.append(playBtn, stopBtn, label, addTrackBtn);
   right.append(durInput, saveBtn);
   toolbar.append(left, right);
+
+  const machineBtn = document.createElement('button');
+  machineBtn.type = 'button';
+  machineBtn.className = 'btn';
+  machineBtn.textContent = 'Состояния';
+  right.appendChild(machineBtn);
+  machineBtn.addEventListener('click', () => {
+    const dialog = document.createElement('dialog');
+    const field = document.createElement('textarea');
+    field.rows = 16;
+    field.cols = 60;
+    field.value = JSON.stringify(clip.stateMachine ?? createDefaultStateMachine(clip.name), null, 2);
+    const apply = document.createElement('button');
+    apply.textContent = 'Применить';
+    const error = document.createElement('div');
+    apply.onclick = () => {
+      try {
+        const machine = JSON.parse(field.value);
+        if (!Array.isArray(machine.states) || !Array.isArray(machine.transitions)) throw new Error('Нужны states и transitions');
+        clip.stateMachine = machine;
+        dirty = true;
+        updateLabel();
+        dialog.close();
+      } catch (e) { error.textContent = String(e); }
+    };
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Закрыть';
+    cancel.onclick = () => dialog.close();
+    dialog.append(field, error, apply, cancel);
+    dialog.onclose = () => dialog.remove();
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  });
 
   const body = document.createElement('div');
   body.className = 'anim-body';

@@ -10,7 +10,7 @@ export function showDocsModal(): void {
 
   const header = document.createElement('div');
   header.className = 'modal-header';
-  header.textContent = 'Документация KET Engine v1.0 Beta';
+  header.textContent = 'Документация KET Engine v2.1.0';
 
   const body = document.createElement('div');
   body.className = 'modal-body';

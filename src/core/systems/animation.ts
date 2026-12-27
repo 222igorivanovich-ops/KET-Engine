@@ -80,3 +80,31 @@ export function resolveActiveClip(
   }
   return clips[0];
 }
+
+// Conditions support "always", boolean names and comparisons with literal values.
+export function evaluateTransition(condition: string, values: Record<string, string | number | boolean>): boolean {
+  const text = condition.trim();
+  if (text === 'always') return true;
+  const match = /^([a-zA-Z_]\w*)\s*(==|!=|>=|<=|>|<)\s*(true|false|-?\d+(?:\.\d+)?)$/.exec(text);
+  if (!match) return typeof values[text] === 'boolean' && values[text] === true;
+  const left = values[match[1]];
+  const right = match[3] === 'true' ? true : match[3] === 'false' ? false : Number(match[3]);
+  if (left === undefined) return false;
+  switch (match[2]) {
+    case '==': return left === right;
+    case '!=': return left !== right;
+    case '>': return typeof left === 'number' && typeof right === 'number' && left > right;
+    case '<': return typeof left === 'number' && typeof right === 'number' && left < right;
+    case '>=': return typeof left === 'number' && typeof right === 'number' && left >= right;
+    case '<=': return typeof left === 'number' && typeof right === 'number' && left <= right;
+  }
+  return false;
+}
+
+export function advanceState(machine: AnimStateMachine, state: string | null,
+  values: Record<string, string | number | boolean>): string | null {
+  const current = machine.states.some(s => s.id === state) ? state : machine.initialStateId;
+  const transition = machine.transitions.find(t => t.from === current &&
+    machine.states.some(s => s.id === t.to) && evaluateTransition(t.condition, values));
+  return transition?.to ?? current;
+}

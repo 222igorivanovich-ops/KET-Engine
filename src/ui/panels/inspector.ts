@@ -1,3 +1,4 @@
+import { canReparent } from '../../core/scene-graph';
 import { t } from '../../core/i18n';
 import { icons } from '../../core/icons';
 import { loadSettings } from '../../core/settings';
@@ -136,7 +137,7 @@ export function renderInspector(options: InspectorOptions): {
       const parentSel = document.createElement('select');
       parentSel.className = 'select input-sm';
       for (const candidate of allNodes) {
-        if (candidate.id === node.id) continue;
+        if (!canReparent(node, candidate.id, allNodes)) continue;
         const opt = document.createElement('option');
         opt.value = candidate.id;
         opt.textContent = candidate.name;
@@ -582,7 +583,28 @@ export function renderInspector(options: InspectorOptions): {
       emit();
     });
 
-    logicSec.append(makeRow('Скрипт', scriptSelect), makeRow('Виз. логика', logicSelect));
+    const animSelect = document.createElement('select');
+    animSelect.className = 'select input-sm';
+    animSelect.add(new Option('(Нет анимации)', ''));
+    for (const entry of entries.filter(e => e.kind === 'animation')) animSelect.add(new Option(entry.name, entry.path));
+    animSelect.value = node.props.animPath ?? '';
+    animSelect.onchange = () => { node.props.animPath = animSelect.value || undefined; emit(); };
+    const parameters = document.createElement('textarea');
+    parameters.className = 'input input-sm';
+    parameters.rows = 2;
+    parameters.value = JSON.stringify(node.props.animationParameters ?? {});
+    parameters.title = 'Параметры переходов JSON';
+    parameters.onchange = () => {
+      try {
+        const value = JSON.parse(parameters.value);
+        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+        node.props.animationParameters = value;
+        parameters.setCustomValidity('');
+        emit();
+      } catch { parameters.setCustomValidity('Введите JSON объект'); parameters.reportValidity(); }
+    };
+    logicSec.append(makeRow('Скрипт', scriptSelect), makeRow('Виз. логика', logicSelect),
+      makeRow('Анимация', animSelect), makeRow('Параметры анимации', parameters));
     body.appendChild(logicSec);
   };
 

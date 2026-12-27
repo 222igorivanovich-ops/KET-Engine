@@ -119,6 +119,7 @@ export interface NodeProps {
   scriptPath?: string;
   logicPath?: string;
   animPath?: string;
+  animationParameters?: Record<string, string | number | boolean>;
 }
 
 export interface SceneNode {

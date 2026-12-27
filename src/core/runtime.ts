@@ -1,8 +1,10 @@
 import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { applyAnimatedValue, resolveActiveClip, sampleTrackValue } from './systems/animation';
+import { advanceState, applyAnimatedValue, sampleTrackValue } from './systems/animation';
 import { AudioSystem } from './systems/audio';
 import { findActiveCamera, stepCamera2D, type CameraState } from './systems/camera2d';
 import { createPhysicsWorld, stepPhysicsWorld, type PhysicsWorldState } from './systems/physics2d';
+import { LogicSystem, compileLogicGraph, type ActiveLogicRunner } from './logic-system';
+import { safeParent } from './scene-graph';
 import { parseTileKey } from './systems/tilemap';
 import type {
   AnimationClip,
@@ -22,6 +24,7 @@ export interface RuntimeOptions {
   onLog: (level: 'info' | 'warn' | 'error', message: string) => void;
   viewportWidth: number;
   viewportHeight: number;
+  onRequestScene?: (path: string) => void;
 }
 
 function parseHexColor(color: string | undefined, fallback: number): number {
@@ -285,40 +288,6 @@ interface CompiledScript {
   onUpdate?: (dt: number) => void;
 }
 
-interface CompiledLogicBlock {
-  kind: LogicGraph['blocks'][number]['kind'];
-  params: Record<string, string>;
-  next: CompiledLogicBlock[];
-}
-
-interface ActiveLogicRunner {
-  node: SceneNode;
-  onStart: CompiledLogicBlock[];
-  onUpdate: CompiledLogicBlock[];
-  onKey: CompiledLogicBlock[];
-}
-
-function compileLogicGraph(node: SceneNode, graph: LogicGraph): ActiveLogicRunner {
-  const blockMap = new Map<string, CompiledLogicBlock>();
-  for (const b of graph.blocks) {
-    blockMap.set(b.id, { kind: b.kind, params: b.params, next: [] });
-  }
-  for (const edge of graph.edges) {
-    const from = blockMap.get(edge.from);
-    const to = blockMap.get(edge.to);
-    if (from && to) from.next.push(to);
-  }
-  const onStart: CompiledLogicBlock[] = [];
-  const onUpdate: CompiledLogicBlock[] = [];
-  const onKey: CompiledLogicBlock[] = [];
-  for (const b of blockMap.values()) {
-    if (b.kind === 'on_start') onStart.push(b);
-    else if (b.kind === 'on_update') onUpdate.push(b);
-    else if (b.kind === 'on_key') onKey.push(b);
-  }
-  return { node, onStart, onUpdate, onKey };
-}
-
 export class GameRuntime {
   private app: Application | null = null;
   private world = new Container();
@@ -331,8 +300,8 @@ export class GameRuntime {
   private physicsWorld: PhysicsWorldState | null = null;
   private audioSystem: AudioSystem | null = null;
   private cameraState: CameraState = { x: 0, y: 0, zoom: 1 };
-  private activeAnimStateId: string | null = null;
-  private logicVars = new Map<string, number>();
+  private animationStates = new Map<string, { state: string | null; time: number; clip: string }>();
+  private logicSystem: LogicSystem | null = null;
   private timerNodes: SceneNode[] = [];
   private pressedKeys = new Set<string>();
   private paused = false;
@@ -344,7 +313,7 @@ export class GameRuntime {
   private fpsLastTime = 0;
   private fpsFrames = 0;
   private lastFpsShown = -1;
-  private readonly visitedPool = new Set<CompiledLogicBlock>();
+
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (
@@ -433,13 +402,20 @@ export class GameRuntime {
       this.nodeMap.set(node.id, node);
       const vis = buildPixiNodeVisual(node, this.textures, false);
       this.visualMap.set(node.id, vis);
-      this.world.addChild(vis);
+
       if (node.type === 'Timer' && node.props.autostart) {
         this.timerNodes.push(node);
         this.timers.set(node.id, 0);
       }
     }
 
+    for (const node of clonedNodes) {
+      const parent = safeParent(node, this.nodeMap);
+      const visual = this.visualMap.get(node.id)!;
+      (parent ? this.visualMap.get(parent.id)! : this.world).addChild(visual);
+    }
+
+    this.logicSystem = new LogicSystem(this.nodeMap, this.audioSystem, this.pressedKeys, this.options.onRequestScene);
     this.physicsWorld = createPhysicsWorld(clonedNodes);
     const activeCam = findActiveCamera(clonedNodes);
     if (activeCam) {
@@ -515,7 +491,7 @@ export class GameRuntime {
       }
     }
     for (const runner of this.logicRunners) {
-      this.executeLogicTrigger(runner, 'on_start', 0, onLog);
+      this.logicSystem?.executeLogicTrigger(runner, 'on_start', 0, onLog);
     }
 
     onLog('info', `Игра запущена (${clonedNodes.length} узлов).`);
@@ -574,110 +550,6 @@ export class GameRuntime {
     }
   }
 
-  private executeLogicTrigger(
-    runner: ActiveLogicRunner,
-    kind: 'on_start' | 'on_update' | 'on_key',
-    dt: number,
-    onLog: (level: 'info' | 'warn' | 'error', msg: string) => void,
-  ): void {
-    const { node } = runner;
-    const triggers = kind === 'on_start' ? runner.onStart : kind === 'on_update' ? runner.onUpdate : runner.onKey;
-    if (triggers.length === 0) return;
-
-    const visited = this.visitedPool;
-    for (let i = 0; i < triggers.length; i += 1) {
-      const trig = triggers[i];
-      if (kind === 'on_key') {
-        const key = (trig.params.key || '').trim();
-        if (!key) continue;
-        const matched =
-          this.pressedKeys.has(key) ||
-          this.pressedKeys.has(key.toLowerCase()) ||
-          this.pressedKeys.has(`Key${key.toUpperCase()}`);
-        if (!matched) continue;
-      }
-
-      visited.clear();
-      const stack: CompiledLogicBlock[] = [];
-      for (let j = 0; j < trig.next.length; j += 1) {
-        stack.push(trig.next[j]);
-      }
-
-      while (stack.length > 0) {
-        const block = stack.pop()!;
-        if (visited.has(block)) continue;
-        visited.add(block);
-
-        switch (block.kind) {
-          case 'log':
-            onLog('info', `[Логика · ${node.name}] ${block.params.text ?? ''}`);
-            break;
-          case 'move_by': {
-            const dx = Number(block.params.dx ?? 0) || 0;
-            const dy = Number(block.params.dy ?? 0) || 0;
-            node.position.x += dx * (dt || 1);
-            node.position.y += dy * (dt || 1);
-            break;
-          }
-          case 'set_pos': {
-            node.position.x = Number(block.params.x ?? node.position.x) || 0;
-            node.position.y = Number(block.params.y ?? node.position.y) || 0;
-            break;
-          }
-          case 'rotate_by': {
-            node.rotation += (Number(block.params.deg ?? 0) || 0) * (dt || 1);
-            break;
-          }
-          case 'set_scale': {
-            node.scale.x = Number(block.params.sx ?? node.scale.x) || 1;
-            node.scale.y = Number(block.params.sy ?? node.scale.y) || 1;
-            break;
-          }
-          case 'set_visible': {
-            node.visible = block.params.visible !== '0' && block.params.visible !== 'false';
-            break;
-          }
-          case 'set_text': {
-            const targetName = (block.params.target || '').trim();
-            const target = targetName ? Array.from(this.nodeMap.values()).find((n) => n.name === targetName) : node;
-            if (target) target.props.text = block.params.text ?? '';
-            break;
-          }
-          case 'set_var': {
-            const k = (block.params.name || '').trim();
-            if (k) this.logicVars.set(k, Number(block.params.value ?? 0) || 0);
-            break;
-          }
-          case 'add_var': {
-            const k = (block.params.name || '').trim();
-            if (k) this.logicVars.set(k, (this.logicVars.get(k) ?? 0) + (Number(block.params.delta ?? 1) || 0));
-            break;
-          }
-          case 'play_sound': {
-            const p = (block.params.path || '').trim();
-            if (p) this.audioSystem?.play(p);
-            break;
-          }
-          case 'load_scene': {
-            onLog('info', `[Логика] Запрос смены сцены: ${block.params.path ?? ''}`);
-            break;
-          }
-          case 'if_cond': {
-            const rawL = (block.params.left ?? '0').trim();
-            const rawR = (block.params.right ?? '0').trim();
-            const left = this.logicVars.has(rawL) ? this.logicVars.get(rawL)! : Number(rawL);
-            const right = this.logicVars.has(rawR) ? this.logicVars.get(rawR)! : Number(rawR);
-            if (!(left > right)) continue;
-            break;
-          }
-        }
-        for (let k = 0; k < block.next.length; k += 1) {
-          stack.push(block.next[k]);
-        }
-      }
-    }
-  }
-
   private step(
     dt: number,
     nodes: SceneNode[],
@@ -697,8 +569,8 @@ export class GameRuntime {
 
     // 2. Визуальная логика
     for (const runner of this.logicRunners) {
-      this.executeLogicTrigger(runner, 'on_update', dt, onLog);
-      this.executeLogicTrigger(runner, 'on_key', dt, onLog);
+      this.logicSystem?.executeLogicTrigger(runner, 'on_update', dt, onLog);
+      this.logicSystem?.executeLogicTrigger(runner, 'on_key', dt, onLog);
     }
 
     // 3. Таймеры (используем предвыбранный массив без сканирования всех узлов)
@@ -722,15 +594,28 @@ export class GameRuntime {
     }
 
     // 5. Продвинутая система анимации (Animation State Machine + клипы)
-    const activeClip = resolveActiveClip(this.animations, this.activeAnimStateId);
-    if (activeClip && activeClip.duration > 0 && activeClip.tracks.length > 0) {
-      const t = activeClip.loop ? this.elapsed % activeClip.duration : Math.min(this.elapsed, activeClip.duration);
-      for (const track of activeClip.tracks) {
-        const target = nodes.find((n) => n.name === track.nodeName);
-        if (!target || target.props.scriptPath || target.props.logicPath) continue;
+    for (const owner of nodes) {
+      const legacy = !owner.props.animPath ? this.animations.find(c => c.tracks[0]?.nodeName === owner.name) : undefined;
+      if (!owner.props.animPath && !legacy) continue;
+      const entry = this.options.entries.find(e => e.path === owner.props.animPath && e.kind === 'animation');
+      const base = legacy ?? this.animations.find(c => c.name === (() => {
+        try { return JSON.parse(entry?.content ?? '{}').name as string; } catch { return ''; }
+      })());
+      if (!base) continue;
+      const previous = this.animationStates.get(owner.id);
+      const machine = base.stateMachine;
+      const state = machine ? advanceState(machine, previous?.state ?? null, owner.props.animationParameters ?? {}) : null;
+      const clipName = machine?.states.find(s => s.id === state)?.clipName ?? base.name;
+      const clip = this.animations.find(c => c.name === clipName) ?? base;
+      const time = previous && previous.state === state && previous.clip === clip.name ? previous.time + dt : 0;
+      this.animationStates.set(owner.id, { state, time, clip: clip.name });
+      if (clip.duration <= 0) continue;
+      const t = clip.loop ? time % clip.duration : Math.min(time, clip.duration);
+      for (const track of clip.tracks) {
+        const target = nodes.find(n => n.name === track.nodeName);
+        if (!target) continue;
         const value = sampleTrackValue(track.keyframes, t);
-        if (value === null) continue;
-        applyAnimatedValue(target, track.property, value);
+        if (value !== null) applyAnimatedValue(target, track.property, value);
       }
     }
 
@@ -758,6 +643,10 @@ export class GameRuntime {
       vis.alpha = node.props.opacity ?? 1;
       vis.visible = node.visible;
 
+      if (node.type === 'Label' || node.type === 'Button') {
+        const label = vis.children.find(child => child instanceof Text);
+        if (label instanceof Text && label.text !== (node.props.text ?? '')) label.text = node.props.text ?? '';
+      }
       if (node.type === 'AnimatedSprite2D' && node.props.spriteFrames && node.props.spriteFrames.length > 0) {
         const fps = Math.max(1, node.props.spriteFps ?? 8);
         const frameIdx = Math.floor(this.elapsed * fps) % node.props.spriteFrames.length;
