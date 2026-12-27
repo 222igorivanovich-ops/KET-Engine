@@ -14,6 +14,7 @@ const BLOCK_META: Record<
   LogicBlockKind,
   { title: string; group: 'event' | 'action' | 'logic'; defaultParams: Record<string, string>; hasIn: boolean; hasOut: boolean }
 > = {
+  platformer_move: { title: 'Движение платформера', group: 'action', defaultParams: {}, hasIn: true, hasOut: true },
   on_start: { title: 'При старте', group: 'event', defaultParams: {}, hasIn: false, hasOut: true },
   on_update: { title: 'Каждый кадр', group: 'event', defaultParams: {}, hasIn: false, hasOut: true },
   on_key: { title: 'Нажата клавиша', group: 'event', defaultParams: { key: 'ArrowRight' }, hasIn: false, hasOut: true },

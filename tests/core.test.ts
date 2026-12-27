@@ -55,3 +55,81 @@ test('history snapshots are independent', () => {
   scene.nodes[0].position.x = 99;
   assert.equal(history.undo(scene)?.nodes[0].position.x, 10);
 });
+
+import { createPlatformerScene, createPlatformerScript } from '../src/core/templates';
+
+test('platformer template lands, jumps and moves without losing its position', () => {
+  const scene = createPlatformerScene();
+  const player = scene.nodes.find(n => n.name === 'Player')!;
+  const keys = new Set<string>();
+  const factory = new Function('node', 'scene', 'input', 'log',
+    createPlatformerScript() + '\nreturn {onStart,onUpdate};');
+  const hooks = factory(player, { nodes: scene.nodes, getNode: (name: string) => scene.nodes.find(n => n.name === name) },
+    { isDown: (key: string) => keys.has(key) }, () => {});
+  hooks.onStart();
+  for (let i = 0; i < 120; i++) hooks.onUpdate(1 / 60);
+  const floorY = player.position.y;
+  assert.ok(Math.abs(floorY - 105) < 0.01);
+  keys.add('Space'); keys.add('ArrowRight');
+  for (let i = 0; i < 12; i++) hooks.onUpdate(1 / 60);
+  assert.ok(player.position.y < floorY - 30);
+  assert.ok(player.position.x > -40);
+  keys.clear();
+  for (let i = 0; i < 120; i++) hooks.onUpdate(1 / 60);
+  assert.ok(Number.isFinite(player.position.y));
+});
+
+import { stepPlatformer } from '../src/core/systems/platformer';
+import { createDefaultLogicGraph } from '../src/core/templates';
+
+test('visual platformer lands, jumps once per press and hits walls', () => {
+  const scene = createPlatformerScene('Main', 'res://main', 'visual');
+  const player = scene.nodes.find(n => n.name === 'Player')!;
+  const state = { velocityY: 0, grounded: false, jumpHeld: false };
+  const keys = new Set<string>();
+  for (let i = 0; i < 120; i++) stepPlatformer(player, scene.nodes, keys, state, 1 / 60);
+  assert.equal(state.grounded, true);
+  assert.equal(player.position.y, 105);
+  keys.add('Space');
+  for (let i = 0; i < 12; i++) stepPlatformer(player, scene.nodes, keys, state, 1 / 60);
+  assert.ok(player.position.y < 75);
+  for (let i = 0; i < 180; i++) stepPlatformer(player, scene.nodes, keys, state, 1 / 60);
+  assert.equal(state.grounded, true);
+  const wall = node('wall', player.parentId);
+  wall.type = 'StaticBody2D';
+  wall.position = { x: player.position.x + 50, y: player.position.y };
+  wall.props = { width: 20, height: 100 };
+  keys.clear(); keys.add('ArrowRight');
+  for (let i = 0; i < 30; i++) stepPlatformer(player, [...scene.nodes, wall], keys, state, 1 / 60);
+  assert.ok(player.position.x <= wall.position.x - 32 + 0.01);
+  assert.ok(createDefaultLogicGraph('demo').blocks.some(b => b.kind === 'platformer_move'));
+});
+
+import { bodiesOverlap, createPhysicsWorld, stepPhysicsWorld } from '../src/core/systems/physics2d';
+
+test('rigid bodies land on static bodies', () => {
+  const floor = node('floor'); floor.type = 'StaticBody2D';
+  floor.position = { x: 0, y: 100 }; floor.props = { width: 300, height: 20 };
+  const body = node('body'); body.type = 'RigidBody2D';
+  body.position = { x: 0, y: 0 }; body.props = { width: 20, height: 20 };
+  const world = createPhysicsWorld([floor, body]);
+  for (let i = 0; i < 240; i++) stepPhysicsWorld(world, [floor, body], 1 / 60);
+  assert.ok(body.position.y <= 80.01);
+});
+test('area re-entry fires after visibility changes', () => {
+  const area = node('area'); area.type = 'Area2D';
+  const actor = node('actor'); actor.type = 'CharacterBody2D';
+  const world = createPhysicsWorld([area, actor]);
+  let count = 0;
+  const tick = () => stepPhysicsWorld(world, [area, actor], 1 / 60, () => count++);
+  tick(); tick(); area.visible = false; tick(); area.visible = true; tick();
+  assert.equal(count, 2);
+});
+test('circle and box overlap handles separation', () => {
+  const a = node('a'), b = node('b');
+  a.props = { colliderShape: 'circle', colliderRadius: 5 };
+  b.props = { width: 10, height: 10 };
+  assert.equal(bodiesOverlap(a, b), true);
+  b.position.x += 20;
+  assert.equal(bodiesOverlap(a, b), false);
+});

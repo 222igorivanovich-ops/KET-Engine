@@ -279,16 +279,13 @@ export function createDefaultLogicGraph(template: ProjectTemplate = 'demo'): Log
   return {
     blocks: [
       { id: 'b_start', kind: 'on_start', x: 36, y: 56, params: {} },
-      { id: 'b_log', kind: 'log', x: 270, y: 56, params: { text: 'Сцена запущена!' } },
-      { id: 'b_key_r', kind: 'on_key', x: 36, y: 196, params: { key: 'ArrowRight' } },
-      { id: 'b_move_r', kind: 'move_by', x: 270, y: 186, params: { dx: '220', dy: '0' } },
-      { id: 'b_key_l', kind: 'on_key', x: 36, y: 316, params: { key: 'ArrowLeft' } },
-      { id: 'b_move_l', kind: 'move_by', x: 270, y: 306, params: { dx: '-220', dy: '0' } },
+      { id: 'b_log', kind: 'log', x: 270, y: 56, params: { text: 'Scene started' } },
+      { id: 'b_update', kind: 'on_update', x: 36, y: 196, params: {} },
+      { id: 'b_platformer', kind: 'platformer_move', x: 270, y: 196, params: {} },
     ],
     edges: [
       { id: 'e_1', from: 'b_start', to: 'b_log' },
-      { id: 'e_2', from: 'b_key_r', to: 'b_move_r' },
-      { id: 'e_3', from: 'b_key_l', to: 'b_move_l' },
+      { id: 'e_2', from: 'b_update', to: 'b_platformer' },
     ],
   };
 }

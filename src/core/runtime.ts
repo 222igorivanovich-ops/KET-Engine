@@ -332,6 +332,8 @@ export class GameRuntime {
     this.pressedKeys.add(event.key);
   };
 
+  private readonly onWindowBlur = () => { this.pressedKeys.clear(); };
+
   private readonly onKeyUp = (event: KeyboardEvent) => {
     this.pressedKeys.delete(event.code);
     this.pressedKeys.delete(event.key);
@@ -481,6 +483,7 @@ export class GameRuntime {
 
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onWindowBlur);
 
     // Вызываем onStart
     for (const s of this.scripts) {
@@ -595,7 +598,7 @@ export class GameRuntime {
 
     // 5. Продвинутая система анимации (Animation State Machine + клипы)
     for (const owner of nodes) {
-      const legacy = !owner.props.animPath ? this.animations.find(c => c.tracks[0]?.nodeName === owner.name) : undefined;
+      const legacy = !owner.props.animPath && !owner.props.scriptPath && !owner.props.logicPath ? this.animations.find(c => c.tracks[0]?.nodeName === owner.name) : undefined;
       if (!owner.props.animPath && !legacy) continue;
       const entry = this.options.entries.find(e => e.path === owner.props.animPath && e.kind === 'animation');
       const base = legacy ?? this.animations.find(c => c.name === (() => {
@@ -613,7 +616,7 @@ export class GameRuntime {
       const t = clip.loop ? time % clip.duration : Math.min(time, clip.duration);
       for (const track of clip.tracks) {
         const target = nodes.find(n => n.name === track.nodeName);
-        if (!target) continue;
+        if (!target || (legacy && (target.props.scriptPath || target.props.logicPath || target.props.animPath))) continue;
         const value = sampleTrackValue(track.keyframes, t);
         if (value !== null) applyAnimatedValue(target, track.property, value);
       }
@@ -694,6 +697,7 @@ export class GameRuntime {
     this.audioSystem = null;
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onWindowBlur);
     this.resizeObserver?.disconnect();
     if (this.app) {
       this.app.destroy(true);

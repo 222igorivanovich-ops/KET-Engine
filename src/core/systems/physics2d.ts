@@ -191,9 +191,17 @@ export function stepPhysicsWorld(
     const actors = allNodes.filter(
       (n) => n.visible && (n.type === 'CharacterBody2D' || n.type === 'RigidBody2D'),
     );
+    const visibleActors = new Set(actors.map(n => n.id));
+    for (const key of world.activeOverlaps) {
+      const actorId = key.slice(key.indexOf(':') + 1);
+      if (!visibleActors.has(actorId)) world.activeOverlaps.delete(key);
+    }
     for (let i = 0; i < world.areas.length; i += 1) {
       const area = world.areas[i];
-      if (!area.visible) continue;
+      if (!area.visible) {
+        for (const key of world.activeOverlaps) if (key.startsWith(`${area.id}:`)) world.activeOverlaps.delete(key);
+        continue;
+      }
       for (let j = 0; j < actors.length; j += 1) {
         const actor = actors[j];
         const key = `${area.id}:${actor.id}`;

@@ -192,6 +192,7 @@ export interface LogEntry {
 
 // Визуальная логика
 export type LogicBlockKind =
+  | 'platformer_move'
   | 'on_start'
   | 'on_update'
   | 'on_key'

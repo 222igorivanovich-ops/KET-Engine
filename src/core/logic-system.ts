@@ -1,4 +1,5 @@
 import type { LogicGraph, SceneNode } from './types';
+import { stepPlatformer, type PlatformerState } from './systems/platformer';
 import type { AudioSystem } from './systems/audio';
 
 interface CompiledLogicBlock {
@@ -36,6 +37,7 @@ export function compileLogicGraph(node: SceneNode, graph: LogicGraph): ActiveLog
 }
 
 export class LogicSystem {
+  private platformers = new Map<string, PlatformerState>();
   private logicVars = new Map<string, number>();
   private visitedPool = new Set<CompiledLogicBlock>();
   constructor(private nodeMap: Map<string, SceneNode>, private audioSystem: AudioSystem | null,
@@ -75,6 +77,15 @@ export class LogicSystem {
         visited.add(block);
 
         switch (block.kind) {
+          case 'platformer_move': {
+            let state = this.platformers.get(node.id);
+            if (!state) {
+              state = { velocityY: 0, grounded: false, jumpHeld: false };
+              this.platformers.set(node.id, state);
+            }
+            stepPlatformer(node, Array.from(this.nodeMap.values()), this.pressedKeys, state, dt);
+            break;
+          }
           case 'log':
             onLog('info', `[Логика · ${node.name}] ${block.params.text ?? ''}`);
             break;
