@@ -1,10 +1,11 @@
 # Third-Party Components and Licenses
 
-KET Engine v1.0 Beta is licensed under the **MIT License** (see [LICENSE](LICENSE)).
+KET Engine 2.1.0.1 is licensed under the **MIT License** (see [LICENSE](LICENSE)).
 The following open-source technologies are used in building and running the engine:
 
 - **PixiJS** (v8) — MIT License — https://pixijs.com/
 - **TypeScript** (v5) — Apache License 2.0 — https://www.typescriptlang.org/
+- **esbuild** — MIT License — https://esbuild.github.io/
 - **Vite** (v6) — MIT License — https://vite.dev/
 - **Node.js** (v22, build-time only) — MIT License — https://nodejs.org/
 - **GTK 3** (system library on Linux) — LGPL-2.1-or-later — https://www.gtk.org/

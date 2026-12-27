@@ -271,13 +271,19 @@ def main():
         # Собираем настоящий ELF-бинарник, чтобы Linux/Nemo воспринимал файл как приложение, а не текст
         with tempfile.TemporaryDirectory() as tmp:
             c_path = Path(tmp) / "stub.c"
-            payload_c = ", ".join(str(b) for b in script_bytes)
+            # Pass the compressed archive directly through the pipe.
+            # The Python launcher reads it from stdin without base64 encoding.
+            launcher = LAUNCHER_TEMPLATE.replace('ARCHIVE_B64 = """__ARCHIVE_B64__"""', 'import sys')
+            launcher = launcher.replace('base64.b64decode(ARCHIVE_B64.encode("ascii"))', 'sys.stdin.buffer.read()')
+            launcher_c = ", ".join(str(b) for b in launcher.encode("utf-8") + b"\0")
+            payload_c = ", ".join(str(b) for b in buf.getvalue())
             c_code = f"""
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/wait.h>
 
+static const char LAUNCHER[] = {{ {launcher_c} }};
 static const unsigned char PAYLOAD[] = {{ {payload_c} }};
 static const size_t PAYLOAD_LEN = sizeof(PAYLOAD);
 
@@ -290,7 +296,7 @@ int main(void) {{
         close(fd[1]);
         dup2(fd[0], STDIN_FILENO);
         close(fd[0]);
-        char *args[] = {{ "python3", "-", NULL }};
+        char *args[] = {{ "python3", "-c", (char *)LAUNCHER, NULL }};
         execvp("python3", args);
         _exit(127);
     }}
