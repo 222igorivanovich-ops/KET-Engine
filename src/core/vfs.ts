@@ -255,17 +255,24 @@ export async function renameEntry(projectId: string, oldPath: string, newName: s
     }
   }
 
+  const changedById = new Map(updated.map(e => [e.id, e]));
+  for (const entry of all) {
+    const current = changedById.get(entry.id) ?? entry;
+    const remapped = remapEntryReferences(current, normOld, normNew);
+    if (remapped !== current || changedById.has(entry.id)) changedById.set(entry.id, remapped);
+  }
+  updated.splice(0, updated.length, ...changedById.values());
   const db = await openDb();
   if (!db) {
     updated.forEach((e) => memoryStore.set(e.id, e));
-    return updated[0] ?? null;
+    return updated.find(e => e.id === target.id) ?? null;
   }
 
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
     updated.forEach((e) => store.put(e));
-    tx.oncomplete = () => resolve(updated[0] ?? null);
+    tx.oncomplete = () => resolve(updated.find(e => e.id === target.id) ?? null);
     tx.onerror = () => reject(tx.error);
   });
 }
@@ -286,4 +293,45 @@ export function readFileAsText(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsText(file);
   });
+}
+
+export function remapResourcePath(path: string, oldPath: string, newPath: string): string {
+  if (path === oldPath) return newPath;
+  if (path.startsWith(oldPath + '/')) return newPath + path.slice(oldPath.length);
+  return path;
+}
+
+export function remapSceneReferences(scene: import('./types').SceneData, oldPath: string, newPath: string): void {
+  const remap = (path: string) => remapResourcePath(path, oldPath, newPath);
+  scene.path = remap(scene.path);
+  for (const node of scene.nodes) {
+    for (const key of ['texturePath', 'audioPath', 'scriptPath', 'logicPath', 'animPath'] as const) {
+      const path = node.props[key];
+      if (path) node.props[key] = remap(path);
+    }
+    if (node.props.spriteFrames) node.props.spriteFrames = node.props.spriteFrames.map(remap);
+    for (const tile of node.props.tileMap?.tileSet.palette ?? []) {
+      if (tile.texturePath) tile.texturePath = remap(tile.texturePath);
+    }
+  }
+}
+
+export function remapEntryReferences(entry: VfsEntry, oldPath: string, newPath: string): VfsEntry {
+  if (!entry.content || (entry.kind !== 'scene' && entry.kind !== 'logic')) return entry;
+  try {
+    const data = JSON.parse(entry.content);
+    const before = JSON.stringify(data);
+    if (entry.kind === 'scene' && Array.isArray(data.nodes)) {
+      remapSceneReferences(data, oldPath, newPath);
+    } else if (entry.kind === 'logic' && Array.isArray(data.blocks)) {
+      for (const block of data.blocks) {
+        if (typeof block.params?.path === 'string') {
+          block.params.path = remapResourcePath(block.params.path, oldPath, newPath);
+        }
+      }
+    } else return entry;
+    if (JSON.stringify(data) === before) return entry;
+    const content = JSON.stringify(data, null, 2);
+    return { ...entry, content, sizeBytes: new Blob([content]).size, updatedAt: new Date().toISOString() };
+  } catch { return entry; }
 }

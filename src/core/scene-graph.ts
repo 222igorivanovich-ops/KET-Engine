@@ -60,3 +60,45 @@ export function worldToLocal(point: Vec2, node: SceneNode | null, nodes: Map<str
   }
   return p;
 }
+
+export function cloneSubtree(rootId: string, nodes: SceneNode[], destination: string | null,
+  makeId: () => string, offset = 24, existingNames: string[] = nodes.map(n => n.name)): SceneNode[] {
+  const root = nodes.find(n => n.id === rootId);
+  if (!root) return [];
+  const selected = new Set([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of nodes) {
+      if (node.parentId && selected.has(node.parentId) && !selected.has(node.id)) {
+        selected.add(node.id);
+        changed = true;
+      }
+    }
+  }
+  const ids = new Map(Array.from(selected, id => [id, makeId()]));
+  const usedNames = new Set(existingNames);
+  const names = new Map<string, string>();
+  const copies = [root, ...nodes.filter(n => selected.has(n.id) && n.id !== rootId)].map(node => {
+    const copy = JSON.parse(JSON.stringify(node)) as SceneNode;
+    const base = node.name + '_copy';
+    let name = base;
+    for (let i = 2; usedNames.has(name); i++) name = base + '_' + i;
+    usedNames.add(name);
+    names.set(node.name, name);
+    copy.id = ids.get(node.id)!;
+    copy.name = name;
+    copy.parentId = node.id === rootId ? destination : ids.get(node.parentId!) ?? destination;
+    if (node.id === rootId) {
+      copy.position.x += offset;
+      copy.position.y += offset;
+    }
+    return copy;
+  });
+  for (const copy of copies) {
+    if (copy.props.followTarget && names.has(copy.props.followTarget)) {
+      copy.props.followTarget = names.get(copy.props.followTarget);
+    }
+  }
+  return copies;
+}

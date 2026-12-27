@@ -174,3 +174,41 @@ test('backup rejects duplicate and traversal paths before writing', async () => 
   await assert.rejects(importProjectBackup(file(['res://scripts/../bad.js'])));
   await assert.rejects(importProjectBackup(file(['res://a.js', 'res:/a.js'])));
 });
+
+import { cloneSubtree } from '../src/core/scene-graph';
+test('duplicate subtree remaps parents, targets and independent properties', () => {
+  const root = node('root'), child = node('child', 'root'), camera = node('cam', 'root');
+  camera.props.followTarget = 'child';
+  child.props.animationParameters = { moving: false };
+  let id = 0;
+  const copies = cloneSubtree('root', [root, child, camera], null, () => String(++id));
+  assert.equal(copies.length, 3);
+  assert.equal(copies[1].parentId, copies[0].id);
+  assert.equal(copies[2].props.followTarget, copies[1].name);
+  copies[1].props.animationParameters!.moving = true;
+  assert.equal(child.props.animationParameters.moving, false);
+  assert.equal(copies[1].position.x, child.position.x);
+});
+
+import { parseSceneJson } from '../src/core/storage';
+test('renamed scene uses its current VFS path when loaded', () => {
+  const scene = parseSceneJson(JSON.stringify({ id: 's', name: 's', path: 'res://old.ketscene', nodes: [] }), 'res://new.ketscene');
+  assert.equal(scene.path, 'res://new.ketscene');
+});
+
+import { putEntry, getEntry, renameEntry, ensureFolder } from '../src/core/vfs';
+test('renaming a resource updates scene and logic references', async () => {
+  const n = node('player'); n.props.scriptPath = 'res://scripts/player.js';
+  const scene = { id: 's', name: 's', path: 'res://main.ketscene', backgroundColor: '#000', nodes: [n] };
+  await ensureFolder('rename-test', 'res://scripts');
+  await putEntry('rename-test', 'res://scripts/player.js', 'script', 'function onUpdate() {}');
+  await putEntry('rename-test', scene.path, 'scene', JSON.stringify(scene));
+  await putEntry('rename-test', 'res://logic/test.ketlogic', 'logic',
+    JSON.stringify({ blocks: [{ params: { path: 'res://scripts/player.js' } }] }));
+  await renameEntry('rename-test', 'res://scripts', 'code');
+  const updated = JSON.parse((await getEntry('rename-test', scene.path))!.content!);
+  assert.equal(updated.nodes[0].props.scriptPath, 'res://code/player.js');
+  assert.equal(JSON.parse((await getEntry('rename-test', 'res://logic/test.ketlogic'))!.content!).blocks[0].params.path,
+    'res://code/player.js');
+  assert.ok(await getEntry('rename-test', 'res://code/player.js'));
+});

@@ -166,59 +166,65 @@ export function createTopDownScene(
 }
 
 export function createPlatformerScript(): string {
-  return `// Платформер: управление, прыжки по платформам и сбор монет
-let vy = 0;
+  return `let vy = 0;
 let grounded = false;
+let jumpHeld = false;
 let score = 0;
 
 function onStart() {
-  log("Платформер запущен!");
+  log("Platformer started!");
 }
 
 function onUpdate(dt) {
-  const speed = node.props.moveSpeed || 240;
-  const gravity = node.props.gravity || 680;
-  const hw = (node.props.width || 44) / 2;
-  const hh = (node.props.height || 54) / 2;
-
-  let dx = 0;
-  if (input.isDown("ArrowRight") || input.isDown("KeyD")) dx += 1;
-  if (input.isDown("ArrowLeft") || input.isDown("KeyA")) dx -= 1;
-  node.position.x += dx * speed * dt;
-
-  // Гравитация и прыжок
-  vy += gravity * dt;
-  if (grounded && (input.isDown("Space") || input.isDown("ArrowUp") || input.isDown("KeyW"))) {
-    vy = -380;
-    grounded = false;
+  const speed = node.props.moveSpeed ?? 240;
+  const gravity = node.props.gravity ?? 680;
+  const hw = (node.props.width ?? 44) * Math.abs(node.scale.x) / 2;
+  const hh = (node.props.height ?? 54) * Math.abs(node.scale.y) / 2;
+  const solids = scene.nodes.filter(n => n.type === "StaticBody2D" && n.visible &&
+    n.props.solid !== false && n.parentId === node.parentId);
+  const bounds = n => ({
+    x: n.position.x, y: n.position.y,
+    hw: (n.props.width ?? 100) * Math.abs(n.scale.x) / 2,
+    hh: (n.props.height ?? 24) * Math.abs(n.scale.y) / 2
+  });
+  const right = input.isDown("ArrowRight") || input.isDown("KeyD");
+  const left = input.isDown("ArrowLeft") || input.isDown("KeyA");
+  const oldX = node.position.x;
+  node.position.x += (Number(right) - Number(left)) * speed * dt;
+  for (const solid of solids) {
+    const b = bounds(solid);
+    if (Math.abs(node.position.y - b.y) >= hh + b.hh ||
+        Math.abs(node.position.x - b.x) >= hw + b.hw) continue;
+    node.position.x = oldX <= b.x ? b.x - b.hw - hw : b.x + b.hw + hw;
   }
+  const jump = input.isDown("Space") || input.isDown("ArrowUp") || input.isDown("KeyW");
+  if (jump && !jumpHeld && grounded) vy = -380;
+  jumpHeld = jump;
+  vy += gravity * dt;
+  const oldY = node.position.y;
   node.position.y += vy * dt;
   grounded = false;
-
-  // Коллизии со StaticBody2D (земля и платформы)
-  for (const other of scene.nodes) {
-    if (other.type !== "StaticBody2D" || !other.visible) continue;
-    const sw = (other.props.width || 100) / 2;
-    const sh = (other.props.height || 24) / 2;
-    const overlapX = Math.abs(node.position.x - other.position.x) < hw + sw;
-    const overlapY = node.position.y + hh > other.position.y - sh && node.position.y - hh < other.position.y + sh;
-    if (overlapX && overlapY && vy >= 0) {
-      node.position.y = other.position.y - sh - hh;
+  for (const solid of solids) {
+    const b = bounds(solid);
+    if (Math.abs(node.position.x - b.x) >= hw + b.hw) continue;
+    const top = b.y - b.hh, bottom = b.y + b.hh;
+    if (vy >= 0 && oldY + hh <= top + 0.01 && node.position.y + hh >= top) {
+      node.position.y = top - hh;
       vy = 0;
       grounded = true;
+    } else if (vy < 0 && oldY - hh >= bottom && node.position.y - hh <= bottom) {
+      node.position.y = bottom + hh;
+      vy = 0;
     }
   }
-
-  // Сбор монет (Area2D)
   for (const coin of scene.nodes) {
-    if (!coin.visible || !coin.name.startsWith("Coin_")) continue;
-    const dist = Math.hypot(node.position.x - coin.position.x, node.position.y - coin.position.y);
-    if (dist < hw + 18) {
+    if (!coin.visible || !coin.name.startsWith("Coin_") || coin.parentId !== node.parentId) continue;
+    if (Math.hypot(node.position.x - coin.position.x, node.position.y - coin.position.y) < hw + 18) {
       coin.visible = false;
       score += 1;
       const hud = scene.getNode("HUD_Score");
-      if (hud) hud.props.text = "Очки: " + score;
-      log("Монета собрана! Очки: " + score);
+      if (hud) hud.props.text = "Score: " + score;
+      log("Coin collected: " + score);
     }
   }
 }

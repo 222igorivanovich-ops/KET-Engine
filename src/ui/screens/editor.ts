@@ -1,3 +1,5 @@
+import { remapResourcePath, remapSceneReferences } from '../../core/vfs';
+import { cloneSubtree } from '../../core/scene-graph';
 import { downloadProjectBackup } from '../../core/backup';
 import { exportAndroidProjectGuide } from '../../core/export-android';
 import { exportProjectToHtml } from '../../core/export-html';
@@ -61,13 +63,16 @@ export function renderEditor(
   let playState: PlayState = 'stopped';
   let mobilePane: MobilePane = 'viewport';
   let dirty = false;
+  let sceneRevision = 0;
+  let saveQueue: Promise<void> = Promise.resolve();
+  let runtimeGeneration = 0;
   let autosaveTimer: number | null = null;
   let runtime: GameRuntime | null = null;
   let activeWorkspaceCleanup: (() => void) | null = null;
   let activeScriptPath: string | null = null;
   let activeLogicPath: string | null = null;
   let activeAnimPath: string | null = null;
-  let clipboardNode: ReturnType<typeof createNode> | null = null;
+  let clipboardTree: { rootId: string; nodes: SceneData['nodes'] } | null = null;
   const history = new SceneHistory();
 
   const recordHistory = () => {
@@ -120,6 +125,7 @@ export function renderEditor(
 
   const setDirty = (value: boolean) => {
     dirty = value;
+    if (value) sceneRevision++;
     topbar.setSceneLabel(scene.name, dirty);
     syncSceneTabs();
     if (dirty && settings.autosave) {
@@ -132,11 +138,18 @@ export function renderEditor(
 
   const saveScene = async (silent = false) => {
     if (!sceneLoaded) return;
-    await putEntry(project.id, scene.path, 'scene', JSON.stringify(scene, null, 2));
-    updateProjectRecord(project.id, { activeScenePath: scene.path });
-    dirty = false;
-    topbar.setSceneLabel(scene.name, false);
-    syncSceneTabs();
+    const path = scene.path;
+    const revision = sceneRevision;
+    const content = JSON.stringify(scene, null, 2);
+    const write = saveQueue.catch(() => {}).then(async () => { await putEntry(project.id, path, 'scene', content); });
+    saveQueue = write;
+    await write;
+    if (scene.path === path && sceneRevision === revision) {
+      updateProjectRecord(project.id, { activeScenePath: path });
+      dirty = false;
+      topbar.setSceneLabel(scene.name, false);
+      syncSceneTabs();
+    }
     if (!silent) {
       log('output', 'info', `Сцена сохранена: ${scene.path}`);
     }
@@ -160,7 +173,7 @@ export function renderEditor(
 
   const loadSceneFromVfs = async (path: string) => {
     if (dirty && path !== scene.path) {
-      await putEntry(project.id, scene.path, 'scene', JSON.stringify(scene, null, 2));
+      await saveScene(true);
     }
     const entry = await getEntry(project.id, path);
     scene = parseSceneJson(entry?.content, path);
@@ -246,14 +259,9 @@ export function renderEditor(
     const src = scene.nodes.find((n) => n.id === id);
     if (!src || src.parentId === null) return;
     recordHistory();
-    const copy = createNode(src.type, `${src.name}_copy`, src.parentId, {
-      position: { x: src.position.x + 24, y: src.position.y + 24 },
-      scale: { ...src.scale },
-      rotation: src.rotation,
-      visible: src.visible,
-      props: { ...src.props },
-    });
-    scene.nodes.push(copy);
+    const copies = cloneSubtree(src.id, scene.nodes, src.parentId, () => `node_${Math.random().toString(36).slice(2, 10)}`);
+    const copy = copies[0];
+    scene.nodes.push(...copies);
     selectedNodeId = copy.id;
     refreshSceneOnly();
     inspector.update(copy, entries, scene.nodes);
@@ -366,6 +374,16 @@ export function renderEditor(
     projectId: project.id,
     entries,
     onEntriesChanged: reloadEntries,
+    async onRenamed(oldPath, newPath) {
+      const remap = (path: string) => remapResourcePath(path, oldPath, newPath);
+      remapSceneReferences(scene, oldPath, newPath);
+      project.mainScenePath = remap(project.mainScenePath);
+      project.activeScenePath = remap(project.activeScenePath);
+      openScenePaths = openScenePaths.map(remap);
+      updateProjectRecord(project.id, { mainScenePath: project.mainScenePath, activeScenePath: project.activeScenePath });
+      setDirty(true);
+      await saveScene(true);
+    },
     onOpenFile(entry) {
       if (entry.kind === 'scene') {
         void loadSceneFromVfs(entry.path).then(() => {
@@ -475,6 +493,7 @@ export function renderEditor(
   };
 
   const stopRuntime = () => {
+    runtimeGeneration++;
     if (runtime) {
       runtime.destroy();
       runtime = null;
@@ -485,15 +504,17 @@ export function renderEditor(
     log('console', 'info', 'Игра остановлена.');
   };
 
-  const startRuntime = async () => {
+  const startRuntime = async (playScene: SceneData = scene) => {
     stopRuntime();
+    const generation = runtimeGeneration;
     await reloadEntries();
+    if (generation !== runtimeGeneration) return;
     sceneView.setViewportTab('game');
     playState = 'playing';
     topbar.setPlayState('playing');
     runtime = new GameRuntime({
       host: sceneView.gameHost,
-      scene,
+      scene: playScene,
       entries,
       viewportWidth: project.viewportWidth,
       viewportHeight: project.viewportHeight,
@@ -503,7 +524,10 @@ export function renderEditor(
           log('console', 'error', `Сцена не найдена: ${path}`);
           return;
         }
-        queueMicrotask(() => { stopRuntime(); void loadSceneFromVfs(path).then(startRuntime); });
+        const entry = entries.find(e => e.kind === 'scene' && e.path === path);
+        if (!entry?.content) return;
+        const next = parseSceneJson(entry.content, path);
+        queueMicrotask(() => { if (generation === runtimeGeneration) void startRuntime(next); });
       },
     });
     runtime.setFpsTarget(sceneView.fpsLabel);
@@ -606,27 +630,20 @@ export function renderEditor(
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
       const src = scene.nodes.find((n) => n.id === selectedNodeId);
       if (src && src.parentId !== null) {
-        clipboardNode = createNode(src.type, `${src.name}_copy`, src.parentId, {
-          position: { ...src.position },
-          scale: { ...src.scale },
-          rotation: src.rotation,
-          visible: src.visible,
-          props: { ...src.props },
-        });
+        clipboardTree = { rootId: src.id, nodes: JSON.parse(JSON.stringify(scene.nodes)) as SceneData['nodes'] };
         log('debug', 'info', `Скопирован узел: ${src.name}`);
       }
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-      if (clipboardNode) {
+      if (clipboardTree) {
         e.preventDefault();
+        const root = clipboardTree.nodes.find(n => n.id === clipboardTree!.rootId);
+        if (!root) return;
         recordHistory();
-        const pasted = createNode(clipboardNode.type, clipboardNode.name, clipboardNode.parentId ?? scene.nodes[0]?.id ?? null, {
-          position: { x: clipboardNode.position.x + 24, y: clipboardNode.position.y + 24 },
-          scale: { ...clipboardNode.scale },
-          rotation: clipboardNode.rotation,
-          visible: clipboardNode.visible,
-          props: { ...clipboardNode.props },
-        });
-        scene.nodes.push(pasted);
+        const parent = scene.nodes.some(n => n.id === root.parentId) ? root.parentId : scene.nodes[0]?.id ?? null;
+        const copies = cloneSubtree(root.id, clipboardTree.nodes, parent,
+          () => `node_${Math.random().toString(36).slice(2, 10)}`, 24, scene.nodes.map(n => n.name));
+        const pasted = copies[0];
+        scene.nodes.push(...copies);
         selectedNodeId = pasted.id;
         refreshSceneOnly();
         inspector.update(pasted, entries, scene.nodes);
@@ -688,7 +705,7 @@ export function renderEditor(
   const statusbar = document.createElement('footer');
   statusbar.className = 'statusbar';
   const modeLabel = project.mode === 'visual' ? t(mobileLang, 'modeVisual') : t(mobileLang, 'modeCode');
-  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.1.0.4</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.1.0.5</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
 
   shell.append(topbar.element, main, mobileSwitcher, statusbar);
   container.innerHTML = '';

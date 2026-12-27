@@ -261,7 +261,7 @@ export function parseSceneJson(raw: string | undefined, fallbackPath: string): S
     return {
       id: parsed.id || uid('scene'),
       name: parsed.name || 'Scene',
-      path: parsed.path || fallbackPath,
+      path: fallbackPath,
       backgroundColor: parsed.backgroundColor || '#16161a',
       nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
     };

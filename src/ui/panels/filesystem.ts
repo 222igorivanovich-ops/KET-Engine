@@ -18,6 +18,7 @@ export interface FileSystemOptions {
   projectId: string;
   entries: VfsEntry[];
   onEntriesChanged: () => Promise<void>;
+  onRenamed?: (oldPath: string, newPath: string) => Promise<void>;
   onOpenFile: (entry: VfsEntry) => void;
   onLog: (level: 'info' | 'warn' | 'error', msg: string) => void;
 }
@@ -257,6 +258,7 @@ export function renderFileSystem(options: FileSystemOptions): {
                 return;
               }
               selectedPath = res.path;
+              await options.onRenamed?.(file.path, res.path);
               await options.onEntriesChanged();
             });
           },
