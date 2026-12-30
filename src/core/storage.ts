@@ -259,6 +259,7 @@ export function parseSceneJson(raw: string | undefined, fallbackPath: string): S
   try {
     const parsed = JSON.parse(raw) as Partial<SceneData>;
     return {
+      spatial: parsed.spatial,
       id: parsed.id || uid('scene'),
       name: parsed.name || 'Scene',
       path: fallbackPath,

@@ -12,3 +12,6 @@ KET-Engine
 Thumbs.db
 .vscode/
 .idea/
+
+# Local AI bridge credentials
+.ket-ai-token

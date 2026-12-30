@@ -4,6 +4,7 @@ const MAX_HISTORY = 50;
 
 function cloneScene(scene: SceneData): SceneData {
   return {
+    spatial: scene.spatial ? JSON.parse(JSON.stringify(scene.spatial)) : undefined,
     id: scene.id,
     name: scene.name,
     path: scene.path,

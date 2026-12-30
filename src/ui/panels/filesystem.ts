@@ -83,7 +83,7 @@ export function renderFileSystem(options: FileSystemOptions): {
     for (const file of Array.from(files)) {
       const kind = inferKindFromName(file.name);
       const targetPath = folder === 'res://' ? `res://${file.name}` : `${folder}/${file.name}`;
-      if (kind === 'image' || kind === 'audio') {
+      if (kind === 'image' || kind === 'audio' || kind === 'model') {
         const dataUrl = await readFileAsDataUrl(file);
         await putEntry(options.projectId, targetPath, kind, dataUrl, file.type);
       } else {

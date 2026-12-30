@@ -1,3 +1,6 @@
+import { connectAiBridge } from '../../ai/bridge';
+import { newSpatialNode, type SpatialKind } from '../../3d/model/types';
+import { newSpatialScene } from '../../3d/model/types';
 import { remapResourcePath, remapSceneReferences } from '../../core/vfs';
 import { cloneSubtree } from '../../core/scene-graph';
 import { downloadProjectBackup } from '../../core/backup';
@@ -69,6 +72,8 @@ export function renderEditor(
   let autosaveTimer: number | null = null;
   let runtime: GameRuntime | null = null;
   let activeWorkspaceCleanup: (() => void) | null = null;
+  let spatialControl: import('../../3d/editor/workspace').SpatialEditorControl | null = null;
+  let spatialPlayQueue: Promise<void> = Promise.resolve();
   let activeScriptPath: string | null = null;
   let activeLogicPath: string | null = null;
   let activeAnimPath: string | null = null;
@@ -85,6 +90,7 @@ export function renderEditor(
       selectedNodeId = scene.nodes[0]?.id ?? null;
     }
     refreshSceneOnly();
+    if (activeWorkspace === '3d') mountWorkspaceOverlay('3d');
     inspector.update(scene.nodes.find((n) => n.id === selectedNodeId) ?? null, entries, scene.nodes);
     setDirty(true);
     log('debug', 'info', label);
@@ -415,7 +421,24 @@ export function renderEditor(
     }
     sceneView.overlayHost.innerHTML = '';
 
-    if (ws === 'code') {
+    if (ws === '3d') {
+      if (!scene.spatial) { recordHistory(); scene.spatial = newSpatialScene(); setDirty(true); }
+      const host = sceneView.overlayHost;
+      host.textContent = 'Loading 3D editor…';
+      let cancelled = false;
+      let control: import('../../3d/editor/workspace').SpatialEditorControl | undefined;
+      activeWorkspaceCleanup = () => {
+        cancelled = true; control?.dispose(); spatialControl = null;
+        playState = 'stopped'; topbar.setPlayState('stopped');
+      };
+      void import('../../3d/editor/workspace').then(({ mountSpatialEditor }) => {
+        if (cancelled || !scene.spatial) return;
+        host.replaceChildren();
+        control = mountSpatialEditor(host, scene.spatial, entries, recordHistory, () => setDirty(true),
+          state => { void changeSpatialPlayState(state); });
+        spatialControl = control;
+      }).catch(error => { if (!cancelled) host.textContent = String(error); });
+    } else if (ws === 'code') {
       const el = renderCodeEditorWorkspace({
         projectId: project.id,
         entries,
@@ -474,6 +497,7 @@ export function renderEditor(
       stopRuntime();
     }
     activeWorkspace = ws;
+    main.dataset.workspace = ws;
     topbar.setActiveWorkspace(ws);
     if (ws === 'scene') {
       if (activeWorkspaceCleanup) {
@@ -534,7 +558,20 @@ export function renderEditor(
     await runtime.start();
   };
 
+  const changeSpatialPlayState = (next: PlayState): Promise<void> => {
+    const control = spatialControl;
+    const work = spatialPlayQueue.then(async () => {
+      if (!control || control !== spatialControl) return;
+      await control.setPlayState(next);
+      if (control !== spatialControl) return;
+      playState = next; topbar.setPlayState(next);
+    }).catch(error => { log('console', 'error', '3D: ' + String(error)); });
+    spatialPlayQueue = work;
+    return work;
+  };
+
   const handlePlayStateChange = (next: PlayState) => {
+    if (activeWorkspace === '3d') { void changeSpatialPlayState(next); return; }
     if (next === 'playing') {
       if (playState === 'paused' && runtime) {
         runtime.setPaused(false);
@@ -573,6 +610,12 @@ export function renderEditor(
     onSaveScene: () => void saveScene(false),
     onNewScene: createNewSceneDialog,
     onExportHtml() {
+      if (activeWorkspace === '3d' && scene.spatial) {
+        void import('../../core/export-spatial-html').then(({ exportSpatialToHtml }) => exportSpatialToHtml(project, scene, entries))
+          .then(() => showToast('Экспорт 3D в HTML завершён.'))
+          .catch(error => { log('output', 'error', String(error)); showToast('Ошибка экспорта 3D.'); });
+        return;
+      }
       exportProjectToHtml(project, scene, entries);
       showToast(`Готово! Файл «${project.name}.html» сохранён в Загрузки.`);
       log('output', 'info', `Проект экспортирован в HTML5 (${project.name}.html).`);
@@ -596,6 +639,16 @@ export function renderEditor(
     onDuplicateNode: () => duplicateSelected(),
     onDeleteNode: () => deleteSelected(),
     onWorkspaceChange: switchWorkspace,
+    onTogglePanel(panel) {
+      if (panel === 'focus') {
+        const focused = main.classList.toggle('focus-viewport');
+        main.classList.remove('hide-left', 'hide-right', 'hide-bottom');
+        log('debug', 'info', focused ? 'Viewport focus enabled' : 'Viewport focus disabled');
+      } else {
+        main.classList.remove('focus-viewport');
+        main.classList.toggle('hide-' + panel);
+      }
+    },
     onToolChange(tool) {
       activeTool = tool;
     },
@@ -608,7 +661,7 @@ export function renderEditor(
     const isEditingText = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-      if (activeWorkspace === 'scene') {
+      if (activeWorkspace === 'scene' || activeWorkspace === '3d') {
         e.preventDefault();
         void saveScene(false);
       }
@@ -619,7 +672,16 @@ export function renderEditor(
       handlePlayStateChange(playState === 'stopped' ? 'playing' : 'stopped');
       return;
     }
-    if (isEditingText || activeWorkspace !== 'scene') return;
+    if (isEditingText) return;
+    if (activeWorkspace === '3d') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault(); if (e.shiftKey) performRedo(); else performUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault(); performRedo();
+      }
+      return;
+    }
+    if (activeWorkspace !== 'scene') return;
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
       e.preventDefault();
@@ -705,7 +767,7 @@ export function renderEditor(
   const statusbar = document.createElement('footer');
   statusbar.className = 'statusbar';
   const modeLabel = project.mode === 'visual' ? t(mobileLang, 'modeVisual') : t(mobileLang, 'modeCode');
-  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v2.1.0.5</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
+  statusbar.innerHTML = `<div class="statusbar-group"><span>KET Engine v3.0.0-dev</span><span>${modeLabel}</span></div><div class="statusbar-group"><span>HTML5 · PixiJS (WebGL) · MIT</span></div>`;
 
   shell.append(topbar.element, main, mobileSwitcher, statusbar);
   container.innerHTML = '';
@@ -722,7 +784,90 @@ export function renderEditor(
     log('debug', 'info', 'Нажмите F5 или ▶ для живого запуска сцены.');
   })();
 
+  const disconnectAi = connectAiBridge(async (tool, args) => {
+    if (tool === 'project_inspect') return { project, scene, entries: entries.map(({ path, kind }) => ({ path, kind })) };
+    if (tool === 'scene_save') { await saveScene(true); return { saved: scene.path }; }
+    if (tool === 'editor_undo') { performUndo(); return { scene }; }
+    if (tool === 'game_run') { if (activeWorkspace === '3d') await changeSpatialPlayState('playing'); else await startRuntime(); return { state: playState }; }
+    if (tool === 'game_stop') { if (activeWorkspace === '3d') await changeSpatialPlayState('stopped'); else { stopRuntime(); sceneView.setViewportTab('scene'); } return { state: playState }; }
+    if (tool === 'node_create') {
+      const type = String(args.type ?? 'Node2D') as import('../../core/types').NodeType;
+      const { NODE_CATALOG } = await import('../../core/node-catalog');
+      if (!NODE_CATALOG.some(n => n.type === type)) throw new Error('Unknown node type');
+      const parentId = typeof args.parentId === 'string' ? args.parentId : scene.nodes[0]?.id ?? null;
+      if (parentId && !scene.nodes.some(n => n.id === parentId)) throw new Error('Unknown parent');
+      recordHistory();
+      const node = createNode(type, String(args.name ?? type), parentId, {
+        position: { x: Number(args.x) || 0, y: Number(args.y) || 0 },
+      });
+      scene.nodes.push(node); selectedNodeId = node.id; refreshSceneOnly(); setDirty(true);
+      return node;
+    }
+    if (tool === 'node_update') {
+      const node = scene.nodes.find(n => n.id === args.id);
+      if (!node) throw new Error('Unknown node');
+      recordHistory();
+      if (typeof args.name === 'string') node.name = args.name;
+      if (typeof args.visible === 'boolean') node.visible = args.visible;
+      if (args.position && typeof args.position === 'object') {
+        const p = args.position as Record<string, unknown>;
+        if (typeof p.x === 'number' && Number.isFinite(p.x)) node.position.x = p.x;
+        if (typeof p.y === 'number' && Number.isFinite(p.y)) node.position.y = p.y;
+      }
+      refreshSceneOnly(); setDirty(true); return node;
+    }
+    if (tool === 'scene_create' || tool === 'script_write') {
+      const path = String(args.path ?? '');
+      const suffix = tool === 'scene_create' ? '.ketscene' : '.js';
+      if (!/^res:\/\/[a-zA-Z0-9_/-]+\.[a-zA-Z0-9]+$/.test(path) || !path.endsWith(suffix) || path.includes('..')) {
+        throw new Error('Invalid resource path');
+      }
+      if (await getEntry(project.id, path)) throw new Error('Resource already exists');
+      const content = tool === 'scene_create'
+        ? JSON.stringify(createEmptyScene(String(args.name ?? path.split('/').pop()), path), null, 2)
+        : String(args.content ?? '');
+      await putEntry(project.id, path, tool === 'scene_create' ? 'scene' : 'script', content);
+      await reloadEntries();
+      return { path };
+    }
+    if (tool === 'spatial_update') {
+      const node = scene.spatial?.nodes.find(n => n.id === args.id);
+      if (!node) throw new Error('Unknown 3D object');
+      recordHistory();
+      if (typeof args.name === 'string') node.name = args.name;
+      if (typeof args.visible === 'boolean') node.visible = args.visible;
+      for (const key of ['position','rotation','scale'] as const) {
+        const value = args[key];
+        if (!value || typeof value !== 'object') continue;
+        for (const axis of ['x','y','z'] as const) {
+          const n = (value as Record<string, unknown>)[axis];
+          if (typeof n === 'number' && Number.isFinite(n)) node[key][axis] = n;
+        }
+      }
+      setDirty(true);
+      if (activeWorkspace === '3d') { mountWorkspaceOverlay('3d'); sceneView.setWorkspace('3d'); }
+      return node;
+    }
+    if (tool === 'spatial_create') {
+      const kind = String(args.kind) as SpatialKind;
+      if (!['box','sphere','plane','cylinder','torus','light','camera','model'].includes(kind)) throw new Error('Unknown 3D kind');
+      recordHistory();
+      const { newSpatialScene } = await import('../../3d/model/types');
+      scene.spatial ??= newSpatialScene();
+      const node = newSpatialNode(kind, scene.spatial.nodes);
+      if (typeof args.name === 'string') node.name = args.name;
+      for (const axis of ['x','y','z'] as const) {
+        const v = args[axis]; if (typeof v === 'number' && Number.isFinite(v)) node.position[axis] = v;
+      }
+      scene.spatial.nodes.push(node); setDirty(true);
+      if (activeWorkspace === '3d') { mountWorkspaceOverlay('3d'); sceneView.setWorkspace('3d'); }
+      return node;
+    }
+    throw new Error('Unknown tool: ' + tool);
+  });
+
   const dispose = () => {
+    disconnectAi();
     if (autosaveTimer !== null) window.clearTimeout(autosaveTimer);
     if (activeWorkspaceCleanup) activeWorkspaceCleanup();
     stopRuntime();

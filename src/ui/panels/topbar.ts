@@ -13,6 +13,7 @@ export interface TopbarOptions {
   activeTool: EditorTool;
   playState: PlayState;
   onBackToProjects: () => void;
+  onTogglePanel: (panel: 'left' | 'right' | 'bottom' | 'focus') => void;
   onSaveScene: () => void;
   onNewScene: () => void;
   onExportHtml: () => void;
@@ -31,6 +32,7 @@ export interface TopbarOptions {
 
 const WORKSPACES: Array<{ id: WorkspaceMode; key: string }> = [
   { id: 'scene', key: 'wsScene' },
+  { id: '3d', key: '3D' },
   { id: 'tilemap', key: 'wsTilemap' },
   { id: 'visual', key: 'wsVisual' },
   { id: 'code', key: 'wsCode' },
@@ -44,6 +46,7 @@ export function renderTopbar(options: TopbarOptions): {
   setSceneLabel: (name: string, dirty: boolean) => void;
 } {
   const lang = loadSettings().language;
+  let currentWorkspace = options.activeWorkspace;
   const bar = document.createElement('header');
   bar.className = 'topbar';
 
@@ -123,7 +126,7 @@ export function renderTopbar(options: TopbarOptions): {
     openDropdown(projectBtn, [
       { label: t(l, 'runGame'), shortcut: 'F5', onClick: () => options.onPlayStateChange('playing') },
       { separator: true },
-      { label: t(l, 'exportHtml'), onClick: options.onExportHtml },
+      { label: currentWorkspace === '3d' ? '3D HTML5 (.html)' : t(l, 'exportHtml'), onClick: options.onExportHtml },
       { label: 'Android APK / AAB (WebView)', onClick: options.onExportAndroid },
       { label: t(l, 'backupProject'), onClick: options.onBackupProject },
       { separator: true },
@@ -148,6 +151,7 @@ export function renderTopbar(options: TopbarOptions): {
     btn.className = tool.id === options.activeTool ? 'btn-icon active' : 'btn-icon';
     btn.type = 'button';
     btn.title = tool.title;
+    btn.setAttribute('aria-label', tool.title);
     btn.innerHTML = tool.icon;
     btn.addEventListener('click', () => {
       Object.values(toolBtns).forEach((b) => b.classList.remove('active'));
@@ -167,7 +171,7 @@ export function renderTopbar(options: TopbarOptions): {
     const btn = document.createElement('button');
     btn.className = ws.id === options.activeWorkspace ? 'workspace-tab active' : 'workspace-tab';
     btn.type = 'button';
-    btn.textContent = t(lang, ws.key);
+    btn.textContent = ws.id === '3d' ? '3D' : t(lang, ws.key);
     btn.addEventListener('click', () => options.onWorkspaceChange(ws.id));
     wsBtns.set(ws.id, btn);
     center.appendChild(btn);
@@ -246,12 +250,34 @@ export function renderTopbar(options: TopbarOptions): {
   });
 
   right.append(saveBtn, playControls, helpBtn, settingsBtn);
-  bar.append(left, center, right);
+  bar.append(left, right);
+  const chrome = document.createElement('div');
+  chrome.className = 'editor-chrome';
+  const navigation = document.createElement('nav');
+  navigation.className = 'workspace-navigation';
+  navigation.setAttribute('aria-label', 'Editor workspaces');
+  const layout = document.createElement('button');
+  layout.className = 'workspace-layout-button';
+  layout.textContent = 'Panels';
+  layout.title = 'Editor panels';
+  layout.onclick = () => openDropdown(layout, [
+    { label: 'Scene and files', onClick: () => options.onTogglePanel('left') },
+    { label: 'Inspector', onClick: () => options.onTogglePanel('right') },
+    { label: 'Console', onClick: () => options.onTogglePanel('bottom') },
+    { separator: true },
+    { label: 'Focus viewport', onClick: () => options.onTogglePanel('focus') },
+  ]);
+  navigation.append(center, layout);
+  chrome.append(bar, navigation);
 
   return {
-    element: bar,
+    element: chrome,
     setActiveWorkspace(ws: WorkspaceMode) {
-      wsBtns.forEach((btn, id) => btn.classList.toggle('active', id === ws));
+      currentWorkspace = ws;
+      wsBtns.forEach((btn, id) => {
+        btn.classList.toggle('active', id === ws);
+        btn.setAttribute('aria-current', id === ws ? 'page' : 'false');
+      });
     },
     setPlayState: syncPlayButtons,
     setSceneLabel,

@@ -34,7 +34,7 @@ export async function importProjectBackup(file: File): Promise<ProjectRecord> {
     throw new Error('Неверный формат файла резервной копии (.ketbak.json).');
   }
 
-  const kinds = new Set(['folder', 'scene', 'script', 'logic', 'animation', 'image', 'audio', 'config']);
+  const kinds = new Set(['folder', 'scene', 'script', 'logic', 'animation', 'image', 'audio', 'model', 'config']);
   if (typeof parsed.project.name !== 'string' || !parsed.project.name.trim() ||
       typeof parsed.project.mainScenePath !== 'string' || typeof parsed.project.activeScenePath !== 'string' ||
       !Number.isFinite(parsed.project.viewportWidth) || parsed.project.viewportWidth <= 0 ||

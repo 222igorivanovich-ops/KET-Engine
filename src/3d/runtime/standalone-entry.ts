@@ -1,0 +1,1 @@
+export { SpatialPlayer } from './player';

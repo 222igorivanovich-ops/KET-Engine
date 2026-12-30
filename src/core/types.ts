@@ -5,7 +5,7 @@ export type ResolvedTheme = 'light' | 'dark';
 export type UiMode = 'full' | 'simple';
 export type ProjectLogicMode = 'visual' | 'code';
 export type ProjectTemplate = 'empty' | 'demo' | 'topdown';
-export type WorkspaceMode = 'scene' | 'visual' | 'code' | 'animation' | 'tilemap';
+export type WorkspaceMode = '3d' | 'scene' | 'visual' | 'code' | 'animation' | 'tilemap';
 export type ViewportTab = 'scene' | 'game';
 export type BottomTab = 'console' | 'output' | 'debug';
 export type LogLevel = 'info' | 'warn' | 'error';
@@ -135,6 +135,7 @@ export interface SceneNode {
 }
 
 export interface SceneData {
+  spatial?: import('../3d/model/types').SpatialScene;
   id: string;
   name: string;
   path: string;
@@ -142,7 +143,7 @@ export interface SceneData {
   nodes: SceneNode[];
 }
 
-export type VfsKind = 'folder' | 'scene' | 'script' | 'logic' | 'animation' | 'image' | 'audio' | 'config';
+export type VfsKind = 'folder' | 'scene' | 'script' | 'logic' | 'animation' | 'image' | 'audio' | 'model' | 'config';
 
 export interface VfsEntry {
   id: string;

@@ -45,6 +45,7 @@ export function inferKindFromName(name: string): VfsKind {
   if (/\.(ts|js|mjs)$/.test(lower)) return 'script';
   if (/\.(png|jpe?g|webp|gif|svg|bmp)$/.test(lower)) return 'image';
   if (/\.(mp3|ogg|wav|m4a)$/.test(lower)) return 'audio';
+  if (/\.(glb|gltf)$/.test(lower)) return 'model';
   return 'config';
 }
 
@@ -304,6 +305,10 @@ export function remapResourcePath(path: string, oldPath: string, newPath: string
 export function remapSceneReferences(scene: import('./types').SceneData, oldPath: string, newPath: string): void {
   const remap = (path: string) => remapResourcePath(path, oldPath, newPath);
   scene.path = remap(scene.path);
+  for (const node of scene.spatial?.nodes ?? []) {
+    if (node.assetPath) node.assetPath = remap(node.assetPath);
+    if (node.scriptPath) node.scriptPath = remap(node.scriptPath);
+  }
   for (const node of scene.nodes) {
     for (const key of ['texturePath', 'audioPath', 'scriptPath', 'logicPath', 'animPath'] as const) {
       const path = node.props[key];

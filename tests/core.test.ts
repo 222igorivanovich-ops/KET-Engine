@@ -212,3 +212,25 @@ test('renaming a resource updates scene and logic references', async () => {
     'res://code/player.js');
   assert.ok(await getEntry('rename-test', 'res://code/player.js'));
 });
+
+import { newSpatialNode, newSpatialScene } from '../src/3d/model/types';
+
+test('spatial scene nodes have independent transforms and unique names', () => {
+  const scene = newSpatialScene();
+  const a = newSpatialNode('sphere', scene.nodes);
+  scene.nodes.push(a);
+  const b = newSpatialNode('sphere', scene.nodes);
+  assert.notEqual(a.id, b.id);
+  assert.notEqual(a.name, b.name);
+  a.position.x = 5;
+  assert.equal(b.position.x, 0);
+  assert.equal(scene.nodes[0].physics, 'static');
+});
+
+test('history preserves independent spatial scene snapshots', () => {
+  const scene: SceneData = { id: 's', name: 's', path: 'res://s', backgroundColor: '#000000', nodes: [], spatial: newSpatialScene() };
+  const history = new SceneHistory();
+  history.push(scene);
+  scene.spatial!.nodes[0].position.y = 42;
+  assert.equal(history.undo(scene)?.spatial?.nodes[0].position.y, -0.5);
+});
