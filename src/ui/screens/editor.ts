@@ -1,5 +1,6 @@
 import { remapResourcePath, remapSceneReferences } from '../../core/vfs';
 import { cloneSubtree } from '../../core/scene-graph';
+import { connectAiBridge } from '../../ai/bridge';
 import { downloadProjectBackup } from '../../core/backup';
 import { exportAndroidProjectGuide } from '../../core/export-android';
 import { exportProjectToHtml } from '../../core/export-html';
@@ -722,7 +723,130 @@ export function renderEditor(
     log('debug', 'info', 'Нажмите F5 или ▶ для живого запуска сцены.');
   })();
 
+  const stopAiBridge = connectAiBridge(async (tool, args) => {
+    switch (tool) {
+      case 'project_inspect':
+        return {
+          project: { id: project.id, name: project.name, mode: project.mode, activeScenePath: scene.path },
+          scene: { name: scene.name, path: scene.path, nodes: scene.nodes },
+          files: entries.map((e) => ({ path: e.path, kind: e.kind, sizeBytes: e.sizeBytes })),
+        };
+      case 'scene_create': {
+        const rawPath = String(args.path ?? 'res://scenes/new_scene.ketscene');
+        const path = rawPath.endsWith('.ketscene') ? rawPath : `${rawPath}.ketscene`;
+        const name = String(args.name ?? path.split('/').pop()?.replace(/\.ketscene$/i, '') ?? 'NewScene');
+        const created = createEmptyScene(name, path);
+        await putEntry(project.id, path, 'scene', JSON.stringify(created, null, 2));
+        await reloadEntries();
+        await loadSceneFromVfs(path);
+        switchWorkspace('scene');
+        return { ok: true, path, name };
+      }
+      case 'scene_open': {
+        const path = String(args.path ?? project.mainScenePath);
+        await loadSceneFromVfs(path);
+        switchWorkspace('scene');
+        return { ok: true, path };
+      }
+      case 'scene_save':
+        await saveScene(false);
+        return { ok: true, path: scene.path };
+      case 'node_create': {
+        recordHistory();
+        const type = String(args.type ?? 'Node2D') as import('../../core/types').NodeType;
+        const name = String(args.name ?? `${type}_${scene.nodes.length + 1}`);
+        const parentId = typeof args.parentId === 'string' ? args.parentId : (scene.nodes[0]?.id ?? null);
+        const node = createNode(type, name, parentId, {
+          position: { x: Number(args.x ?? 0) || 0, y: Number(args.y ?? 0) || 0 },
+          props: {
+            ...(typeof args.width === 'number' ? { width: args.width } : {}),
+            ...(typeof args.height === 'number' ? { height: args.height } : {}),
+            ...(typeof args.color === 'string' ? { color: args.color } : {}),
+            ...(typeof args.text === 'string' ? { text: args.text } : {}),
+            ...(typeof args.scriptPath === 'string' ? { scriptPath: args.scriptPath } : {}),
+            ...(typeof args.logicPath === 'string' ? { logicPath: args.logicPath } : {}),
+          },
+        });
+        scene.nodes.push(node);
+        selectedNodeId = node.id;
+        refreshSceneOnly();
+        inspector.update(node, entries, scene.nodes);
+        setDirty(true);
+        return { ok: true, node };
+      }
+      case 'node_update': {
+        const target = scene.nodes.find((n) => n.id === String(args.id ?? ''));
+        if (!target) throw new Error('Node not found');
+        recordHistory();
+        if (typeof args.name === 'string') target.name = args.name;
+        if (typeof args.visible === 'boolean') target.visible = args.visible;
+        if (typeof args.rotation === 'number') target.rotation = args.rotation;
+        if (args.position && typeof args.position === 'object') {
+          const p = args.position as { x?: number; y?: number };
+          if (typeof p.x === 'number') target.position.x = p.x;
+          if (typeof p.y === 'number') target.position.y = p.y;
+        }
+        if (args.scale && typeof args.scale === 'object') {
+          const s = args.scale as { x?: number; y?: number };
+          if (typeof s.x === 'number') target.scale.x = s.x;
+          if (typeof s.y === 'number') target.scale.y = s.y;
+        }
+        if (args.props && typeof args.props === 'object') {
+          target.props = { ...target.props, ...(args.props as Record<string, unknown>) };
+        }
+        refreshSceneOnly();
+        inspector.update(target, entries, scene.nodes);
+        setDirty(true);
+        return { ok: true, node: target };
+      }
+      case 'node_delete': {
+        const id = String(args.id ?? '');
+        deleteSelected(id);
+        return { ok: true, id };
+      }
+      case 'script_write': {
+        const path = String(args.path ?? '');
+        const content = String(args.content ?? '');
+        await putEntry(project.id, path, 'script', content);
+        await reloadEntries();
+        return { ok: true, path };
+      }
+      case 'logic_write': {
+        const path = String(args.path ?? '');
+        const content = String(args.content ?? '');
+        JSON.parse(content);
+        await putEntry(project.id, path, 'logic', content);
+        await reloadEntries();
+        return { ok: true, path };
+      }
+      case 'animation_write': {
+        const path = String(args.path ?? '');
+        const content = String(args.content ?? '');
+        JSON.parse(content);
+        await putEntry(project.id, path, 'animation', content);
+        await reloadEntries();
+        return { ok: true, path };
+      }
+      case 'editor_undo':
+        performUndo();
+        return { ok: true };
+      case 'editor_redo':
+        performRedo();
+        return { ok: true };
+      case 'game_run':
+        await startRuntime();
+        return { ok: true };
+      case 'game_stop':
+        stopRuntime();
+        sceneView.setViewportTab('scene');
+        return { ok: true };
+      default:
+        throw new Error(`Unknown MCP tool: ${tool}`);
+    }
+  });
+
   const dispose = () => {
+    stopAiBridge();
     if (autosaveTimer !== null) window.clearTimeout(autosaveTimer);
     if (activeWorkspaceCleanup) activeWorkspaceCleanup();
     stopRuntime();

@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite';
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
+import { ketAiPlugin } from './tooling/ai-plugin';
 
 export default defineConfig({
   base: './',
-  plugins: [{
+  plugins: [ketAiPlugin(), {
     name: 'ket-standalone-runtime',
     resolveId(id) { if (id === 'virtual:ket-runtime') return '\0ket-runtime'; },
     generateBundle() {
