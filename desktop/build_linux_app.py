@@ -46,12 +46,87 @@ def load_assets():
 
 ASSETS = load_assets()
 
+# Встроенный MCP AI-мост для прямого подключения к открытому Linux-приложению KET-Engine
+import hmac
+import json as _json
+import secrets
+
+AI_TOKEN = secrets.token_hex(32)
+AI_TOKEN_FILE = Path.home() / ".local" / "share" / "ket-engine" / "ai-token"
+AI_LOCK = threading.Lock()
+AI_SEQ = 0
+AI_JOBS = {}
+
+def _write_ai_token():
+    try:
+        AI_TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+        AI_TOKEN_FILE.write_text(AI_TOKEN, encoding="utf-8")
+        os.chmod(AI_TOKEN_FILE, 0o600)
+    except Exception:
+        pass
+
+_write_ai_token()
+
+def _json_reply(handler, code, value):
+    body = _json.dumps(value).encode("utf-8")
+    handler.send_response(code)
+    handler.send_header("Content-Type", "application/json")
+    handler.send_header("Cache-Control", "no-store")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.end_headers()
+    handler.wfile.write(body)
+
+def _check_ai_auth(handler):
+    auth = handler.headers.get("Authorization", "")
+    given = auth[7:] if auth.startswith("Bearer ") else auth
+    return hmac.compare_digest(given.encode("utf-8"), AI_TOKEN.encode("utf-8"))
+
 class MemoryHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
     def do_POST(self):
-        if self.path.split("?", 1)[0] == "/__ket_native__/save_project":
+        route = self.path.split("?", 1)[0]
+        if route.startswith("/__ket_ai__/"):
+            if not _check_ai_auth(self):
+                return _json_reply(self, 401, {"error": "Unauthorized"})
+            length = int(self.headers.get("Content-Length", "0"))
+            body = _json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            if route == "/__ket_ai__/call":
+                global AI_SEQ
+                ev = threading.Event()
+                with AI_LOCK:
+                    AI_SEQ += 1
+                    job_id = str(AI_SEQ)
+                    AI_JOBS[job_id] = {
+                        "id": job_id,
+                        "tool": str(body.get("tool", "")),
+                        "args": body.get("args") or {},
+                        "delivered": False,
+                        "event": ev,
+                        "result": None,
+                        "error": None,
+                    }
+                ok = ev.wait(timeout=15.0)
+                with AI_LOCK:
+                    job = AI_JOBS.pop(job_id, None)
+                if not ok or job is None:
+                    return _json_reply(self, 504, {"error": "Editor not connected or timed out"})
+                if job["error"]:
+                    return _json_reply(self, 400, {"error": str(job["error"])})
+                return _json_reply(self, 200, job["result"])
+            if route == "/__ket_ai__/result":
+                job_id = str(body.get("id", ""))
+                with AI_LOCK:
+                    job = AI_JOBS.get(job_id)
+                    if job is None:
+                        return _json_reply(self, 404, {"error": "Unknown request"})
+                    job["result"] = body.get("result")
+                    job["error"] = body.get("error")
+                    job["event"].set()
+                return _json_reply(self, 200, {"ok": True})
+            return _json_reply(self, 404, {"error": "Not found"})
+        if route == "/__ket_native__/save_project":
             import json
             import re
             try:
@@ -112,6 +187,19 @@ class MemoryHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0].split("#", 1)[0]
+        if path.startswith("/__ket_ai__/"):
+            if path == "/__ket_ai__/session":
+                return _json_reply(self, 200, {"token": AI_TOKEN})
+            if not _check_ai_auth(self):
+                return _json_reply(self, 401, {"error": "Unauthorized"})
+            if path == "/__ket_ai__/next":
+                with AI_LOCK:
+                    for job in AI_JOBS.values():
+                        if not job["delivered"]:
+                            job["delivered"] = True
+                            return _json_reply(self, 200, {"id": job["id"], "tool": job["tool"], "args": job["args"]})
+                return _json_reply(self, 200, None)
+            return _json_reply(self, 404, {"error": "Not found"})
         if path == "/" or path == "":
             path = "/index.html"
         data = ASSETS.get(path)
