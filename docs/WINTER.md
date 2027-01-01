@@ -10,4 +10,4 @@ Commit and push the change to the Pages publishing branch. Check Settings → Pa
 
 For local preview use a static HTTP server from `docs/` and append `?season=winter` or `?season=normal` to the URL. The query override affects only that visit and does not change the published configuration.
 
-The snowman workshop supports clicking the snow or the Add snow button. Reduced-motion preferences disable falling snow and animation.
+Roll the snowball across the footer with the pointer to reveal the snowman. Keyboard users can focus the scene and use the arrow keys. Reduced-motion preferences disable falling snow and blinking lights.
