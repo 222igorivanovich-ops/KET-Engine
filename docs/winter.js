@@ -26,54 +26,69 @@
     bulb.style.color=colors[i%colors.length];bulb.style.animationDelay=(-i*.19)+'s';
     garland.append(bulb);
   }
-  document.body.append(garland);
-
-  const labels = {
-    en:['Build a snowman','Snowman workshop','Add snow to build your snowman.','Add snow','Reset','Close','Snowballs'],
-    ru:['Собрать снеговика','Мастерская снеговика','Добавляй снег, чтобы собрать снеговика.','Добавить снег','Сбросить','Закрыть','Снежки'],
-    uk:['Зібрати сніговика','Майстерня сніговика','Додавай сніг, щоб зібрати сніговика.','Додати сніг','Скинути','Закрити','Сніжки']
-  };
-  const lang = () => labels[document.documentElement.lang] || labels.en;
-  const entry = document.createElement('button'); entry.className='winter-entry'; entry.type='button';
-  const dialog=document.createElement('dialog'); dialog.className='winter-dialog';
-  const heading=document.createElement('h2'), hint=document.createElement('p');
-  heading.id='winter-heading'; dialog.setAttribute('aria-labelledby',heading.id);
-  const canvas=document.createElement('canvas'); canvas.className='winter-game'; canvas.width=600; canvas.height=360;
-  const actions=document.createElement('div');actions.className='winter-actions';
-  const add=document.createElement('button'),reset=document.createElement('button'),close=document.createElement('button');
-  [add,reset,close].forEach(b=>b.type='button');actions.append(add,reset,close);dialog.append(heading,hint,canvas,actions);
-  const mount=document.querySelector('.header-tools'); if(!mount)return;
-  mount.prepend(entry);document.body.append(dialog);
-  const translate=()=>{const l=lang();entry.textContent='❄ '+l[0];heading.textContent=l[1];hint.textContent=l[2]+' '+l[6]+': '+count+'/3';add.textContent=l[3];reset.textContent=l[4];close.textContent=l[5];};
-  let count=0, start=0, pointer=null, frame=0;
-  const c=canvas.getContext('2d'), reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function circle(x,y,r,fill){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill();}
-  function draw(){
-    if(!dialog.open)return;
-    const t=performance.now(), g=c.createLinearGradient(0,0,0,360);g.addColorStop(0,'#acd9f8');g.addColorStop(1,'#f2fbff');c.fillStyle=g;c.fillRect(0,0,600,360);
-    c.fillStyle='#ffffff';c.beginPath();c.ellipse(300,326,390,58,0,0,7);c.fill();
-    const balls=[[300,273,63],[300,184,46],[300,118,34]];
-    balls.slice(0,count).forEach(([x,y,r],i)=>{
-      const bounce=reduce?0:Math.max(0,1-(t-start)/450)*Math.sin((t-start)/450*Math.PI)*10;
-      y-=bounce;circle(x+3,y+3,r,'#b2d5e8');circle(x,y,r,'#ffffff');
-      if(i===1){for(let k=0;k<3;k++)circle(x,y-18+k*15,4,'#345571');
-        c.strokeStyle='#93613d';c.lineWidth=5;[-1,1].forEach(s=>{c.beginPath();c.moveTo(x+s*39,y);c.lineTo(x+s*81,y-22);c.stroke();});}
-      if(i===2){circle(x-12,y-8,4,'#345571');circle(x+12,y-8,4,'#345571');
-        c.fillStyle='#f47723';c.beginPath();c.moveTo(x,y);c.lineTo(x+29,y+7);c.lineTo(x,y+9);c.fill();
-        c.fillStyle='#b33e48';c.fillRect(x-31,y-32,62,8);c.fillRect(x-23,y-55,46,25);}
-    });
-    if(count===3){c.fillStyle='#d7484e';c.fillRect(258,144,84,10);c.fillRect(320,151,13,25);}
-    if(pointer&&!reduce) {const u=Math.min(1,(t-start)/450);if(u<1)circle(pointer.x*(1-u)+300*u,pointer.y*(1-u)+150*u-50*Math.sin(u*Math.PI),12*(1+u),'#fff');}
-    if(!reduce)frame=requestAnimationFrame(draw);
+  document.querySelector('.site-header').append(garland);
+  const footer=document.querySelector('.site-footer');
+  const garden=document.createElement('div');garden.className='snow-garden wrap';
+  const canvas=document.createElement('canvas');canvas.width=900;canvas.height=230;
+  canvas.tabIndex=0;canvas.setAttribute('role','slider');canvas.setAttribute('aria-valuemin','0');canvas.setAttribute('aria-valuemax','100');
+  garden.append(canvas);footer.querySelector('.footer-main').after(garden);
+  const c=canvas.getContext('2d'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let progress=0, dragging=false, x=90, lastX=90;
+  function label(){
+    const lang=document.documentElement.lang;
+    const text=lang==='ru'?'Прокати снежок мышью →':lang==='uk'?'Прокоти сніжку мишею →':'Roll the snowball →';
+    canvas.setAttribute('aria-label',text);canvas.setAttribute('aria-valuenow',Math.round(progress*100));return text;
   }
-  function render(){cancelAnimationFrame(frame);draw();}
-  function snow(x=300,y=180){if(count>=3)return;count++;pointer={x,y};start=performance.now();translate();add.disabled=count===3;render();}
-  canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect();snow((e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height);});
-  entry.onclick=()=>{translate();dialog.showModal();render();};
-  add.onclick=()=>snow();reset.onclick=()=>{count=0;add.disabled=false;translate();render();};close.onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{cancelAnimationFrame(frame);entry.focus();});
-  new MutationObserver(translate).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});translate();
-  if(reduce)return;
+  function ball(x,y,r){
+    const g=c.createRadialGradient(x-r*.35,y-r*.45,r*.08,x,y,r);
+    g.addColorStop(0,'#ffffff');g.addColorStop(.7,'#f5fbff');g.addColorStop(1,'#b4d6e9');
+    c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  }
+  function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill();}
+  function line(x,y,X,Y,color,width){c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();}
+  function snowman(x,y){
+    ball(x,y-49,49);ball(x,y-119,35);ball(x,y-171,26);
+    dot(x-9,y-177,3,'#263f53');dot(x+9,y-177,3,'#263f53');
+    c.fillStyle='#f47723';c.beginPath();c.moveTo(x,y-169);c.lineTo(x+21,y-164);c.lineTo(x,y-163);c.fill();
+    c.fillStyle='#bd4450';c.fillRect(x-29,y-153,58,8);c.fillRect(x+13,y-148,10,23);
+    c.fillStyle='#36546a';c.fillRect(x-24,y-199,48,6);c.fillRect(x-17,y-217,34,21);
+    for(let i=0;i<3;i++)dot(x,y-134+i*13,3,'#36546a');
+    line(x-29,y-119,x-66,y-140,'#95623e',4);line(x+29,y-119,x+66,y-142,'#95623e',4);
+  }
+  function draw(){
+    c.clearRect(0,0,900,230);
+    const sky=c.createLinearGradient(0,0,0,230);sky.addColorStop(0,'#bde4f7');sky.addColorStop(1,'#eaf7ff');
+    c.fillStyle=sky;c.fillRect(0,0,900,230);
+    c.fillStyle='#f8fdff';c.beginPath();c.ellipse(450,230,650,65,0,0,7);c.fill();
+    c.fillStyle='#28516c';c.font='600 18px system-ui';c.fillText(label(),24,32);
+    if(progress>=1){snowman(770,207);return;}
+    const r=12+progress*37, bx=90+progress*630, by=199-r;
+    c.fillStyle='#b4d6e9';c.beginPath();c.ellipse(bx,203,r*.9,5,0,0,7);c.fill();
+    ball(bx,by,r);
+    if(progress>0){
+      for(let k=0;k<12;k++)dot(90+(bx-90)*k/12,205+(k%3)*2,2,'#c5e1f0');
+    }
+    c.fillStyle='#ffffff99';c.beginPath();c.arc(770,158,48,0,7);c.fill();
+  }
+  function update(v){progress=Math.max(0,Math.min(1,v));draw();}
+  function point(e){const r=canvas.getBoundingClientRect();return (e.clientX-r.left)*900/r.width;}
+  canvas.addEventListener('pointerdown',e=>{
+    if(progress===1)update(0);
+    dragging=true;lastX=point(e);canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(!dragging)return;
+    x=point(e);update(progress+Math.max(0,x-lastX)/630);lastX=x;
+  });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(type=>canvas.addEventListener(type,()=>{dragging=false;}));
+  canvas.addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowLeft','Home','End','Enter',' '].includes(e.key)){
+      e.preventDefault();update(e.key==='Home'?0:e.key==='End'?1:e.key==='ArrowLeft'?progress-.1:progress+.1);
+    }
+  });
+  new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  draw();
+  if(reduced)return;
   const snowLayer=document.createElement('canvas');snowLayer.id='winter-snow';snowLayer.setAttribute('aria-hidden','true');document.body.append(snowLayer);
   const ctx=snowLayer.getContext('2d');let w,h;
   function resize(){w=innerWidth;h=innerHeight;const d=Math.min(devicePixelRatio||1,2);snowLayer.width=w*d;snowLayer.height=h*d;ctx.setTransform(d,0,0,d,0,0);}

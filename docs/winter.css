@@ -18,3 +18,10 @@ html.winter .mascot-card { box-shadow:0 0 0 5px #bde8ff88, 0 16px 45px #5295bf44
 .winter-garland ellipse {filter:drop-shadow(0 0 4px currentColor); animation:bulb-glow 2.4s ease-in-out infinite alternate}
 @keyframes bulb-glow {from {opacity:.65} to {opacity:1;filter:drop-shadow(0 0 7px currentColor)}}
 @media(prefers-reduced-motion:reduce){.winter-garland ellipse {animation:none}}
+
+html.winter .site-header {padding-bottom:18px}
+.winter-garland {top:auto;bottom:0;height:22px;z-index:2}
+.snow-garden {padding:0 0 18px}
+.snow-garden canvas {display:block;width:100%;height:auto;max-height:230px;border-radius:14px;cursor:grab;touch-action:pan-y;border:1px solid #9bcce4}
+.snow-garden canvas:active {cursor:grabbing}
+.snow-garden canvas:focus-visible {outline:3px solid #2475a3;outline-offset:2px}
